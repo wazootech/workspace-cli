@@ -124,8 +124,11 @@ export interface WorkspaceManifest {
   host?: string;
   /** Optional override of the manifest directory as the workspace root. */
   workspaceRoot?: string;
+  /** Repository checkout directory, relative to workspaceRoot unless absolute. */
+  repositoriesDir?: string;
+  /** @deprecated Use repositoriesDir instead. */
   repositoriesDirectory?: string;
-  /** Directory (relative to workspaceRoot) for workspace repository checkouts. Defaults to repositoriesDirectory. */
+  /** Directory (relative to workspaceRoot) for workspace repository checkouts. Defaults to repositoriesDir. */
   workspacesDirectory?: string;
   repositories: RepositoryEntry[];
   /** Repositories that must contain a valid child workspace manifest. */

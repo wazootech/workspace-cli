@@ -1,7 +1,7 @@
 import { dirname, resolve } from "@std/path";
 import { currentDirectory, pathExists } from "./runtime.ts";
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export const DEFAULT_MANIFEST_FILENAMES = ["workspace"];
 

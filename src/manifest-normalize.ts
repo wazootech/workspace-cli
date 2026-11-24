@@ -17,6 +17,7 @@ export interface RawManifest {
   owner?: string;
   host?: string;
   workspaceRoot?: string;
+  repositoriesDir?: string;
   repositoriesDirectory?: string;
   workspacesDirectory?: string;
   repositories: Array<string | RawRepositoryEntry>;
@@ -149,6 +150,7 @@ export function normalizeManifest(
     owner: doc.owner,
     host: doc.host,
     workspaceRoot: doc.workspaceRoot,
+    repositoriesDir: doc.repositoriesDir ?? doc.repositoriesDirectory,
     repositoriesDirectory: doc.repositoriesDirectory,
     workspacesDirectory: doc.workspacesDirectory,
     repositories,
@@ -230,5 +232,10 @@ export async function loadManifest(
   const raw = parseManifestText(manifestPath, await readTextFile(manifestPath));
   const manifest = normalizeManifest(raw, manifestPath);
   validateManifest(manifest);
+  if (raw.repositoriesDirectory !== undefined) {
+    console.warn(
+      `Warning: Manifest ${manifestPath}: "repositoriesDirectory" is deprecated. Use "repositoriesDir".`,
+    );
+  }
   return manifest;
 }

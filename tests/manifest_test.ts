@@ -116,8 +116,8 @@ test("validateManifest accepts schema version 4", () => {
   validateManifest({ schemaVersion: 4, repositories: [] });
 });
 
-test("validateManifest rejects schema version 5", () => {
-  const manifest: WorkspaceManifest = { schemaVersion: 5, repositories: [] };
+test("validateManifest rejects schema version 6", () => {
+  const manifest: WorkspaceManifest = { schemaVersion: 6, repositories: [] };
   assertThrows(() => validateManifest(manifest), Error, "newer than supported");
 });
 

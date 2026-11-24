@@ -25,12 +25,18 @@
     "workspaceRoot": {
       "type": "string"
     },
+    "repositoriesDir": {
+      "type": "string",
+      "description": "Directory holding repository checkouts, relative to workspaceRoot unless absolute. Defaults to repos."
+    },
     "repositoriesDirectory": {
-      "type": "string"
+      "type": "string",
+      "deprecated": true,
+      "description": "Deprecated alias for repositoriesDir. When both keys are present, repositoriesDir takes precedence."
     },
     "workspacesDirectory": {
       "type": "string",
-      "description": "Directory (relative to workspaceRoot) holding workspace repository checkouts. Defaults to repositoriesDirectory."
+      "description": "Directory (relative to workspaceRoot) holding workspace repository checkouts. Defaults to repositoriesDir."
     },
     "repositories": {
       "type": "array",
@@ -75,7 +81,7 @@
       "properties": {
         "name": {
           "type": "string",
-          "description": "Local checkout label (a single path segment under repositoriesDirectory or workspacesDirectory): no slashes or path traversal. Unique within its own workspace's checkout directory; the same name may appear in different workspaces since their checkouts resolve to different paths."
+          "description": "Local checkout label (a single path segment under repositoriesDir or workspacesDirectory): no slashes or path traversal. Unique within its own workspace's checkout directory; the same name may appear in different workspaces since their checkouts resolve to different paths."
         },
         "owner": {
           "type": "string",
