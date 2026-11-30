@@ -293,7 +293,8 @@ decision 6.
 - **Only a branch is deleted.** `refs/heads/<branch>` is spelled out, so a tag of
   the same name is out of reach.
 - **Only at a commit the sweep judged:** the listed commit, or the head of the
-  merged PR that proved it. `--force` accounts for the listed commit alone.
+  merged PR that proved it. A removal forced without a proof accounts for the
+  listed commit alone.
 - **The branch is read from each push URL**, and deleted by a
   `--force-with-lease` push, so the remote refuses if it moves again.
 - **A remote branch holding any other commit is kept**
