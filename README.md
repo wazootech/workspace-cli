@@ -129,7 +129,8 @@ in manifest order.
   actually broke; `--strict` promotes refusals too. `--force` overrides the
   merge-proof and clean-tree gates. Remote branches are kept unless
   `--delete-remote` is passed. Fast-forwards are left to `wspace update`, so the
-  usual pairing is `wspace sweep && wspace update`. See ADR-0006.
+  usual pairing is `wspace sweep && wspace update`. `--dry-run` judges up to
+  eight repositories at once; a real run takes them one at a time. See ADR-0006.
 - `wspace validate [--deps] [--json]` — validate the manifest without touching
   any repository. With `--deps`, also audit the release-age delay in every
   checked-out repo. A first-party JSR package is one in a scope some

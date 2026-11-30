@@ -5,13 +5,13 @@ import {
   fetch,
   isDirty,
   type WorktreeEntry,
-  worktreeList,
 } from "./git.ts";
-import { resolveRepositoryPath } from "./manifest-paths.ts";
+import type { ManifestPaths } from "./manifest-paths.ts";
+import { mapConcurrent, REPOSITORY_CONCURRENCY } from "./pool.ts";
 import { purgeDirectory } from "./purge.ts";
-import { ROOT_LABEL, type SweepAction } from "./types.ts";
+import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
-import { inspectRepo } from "./repo-inspect.ts";
+import { linkedWorktrees, sweepTargets } from "./sweep-targets.ts";
 import {
   proveMerged,
   type RemoteProofOptions,
@@ -143,21 +143,13 @@ async function sweepRepo(
   repoPath: string,
   opts: ResolvedOptions,
 ): Promise<SweepAction[]> {
-  // Guard on a real checkout before running git. Without this, `git -C <dir>
-  // worktree list` on a non-repo directory (e.g. repos/worktrees/) silently
-  // walks up and reports an ancestor repository's worktrees.
-  const inspection = await inspectRepo(g, repoPath, { ignoreUntracked: true });
-  if (!inspection.isGit) return [];
+  const found = await linkedWorktrees(g, repoPath);
+  if (!found) return [];
 
-  const defaultBranchName = inspection.defaultBranch;
+  const { defaultBranch: defaultBranchName, candidates } = found;
   if (!defaultBranchName) {
     return [{ kind: "SKIP_NO_DEFAULT", name, detail: "no origin/HEAD" }];
   }
-
-  const worktrees = await worktreeList(g, repoPath);
-  // The first entry is the main worktree (the canonical checkout itself),
-  // which is never a candidate.
-  const candidates = worktrees.slice(1);
   if (candidates.length === 0) return [];
 
   // A dry run must not touch the network; a real run needs fresh refs to
@@ -199,11 +191,7 @@ async function sweepRepo(
 export async function runSweep(
   g: GitRunner,
   manifest: { repositories: RepositoryEntry[] },
-  paths: {
-    root: string;
-    repositoriesDirectory: string;
-    workspacesDirectory?: string;
-  },
+  paths: ManifestPaths,
   {
     dryRun = false,
     deleteRemote = false,
@@ -213,17 +201,13 @@ export async function runSweep(
   }: SweepOptions = {},
 ): Promise<SweepAction[]> {
   const opts: ResolvedOptions = { dryRun, force, deleteRemote, gh };
-  const rows: SweepAction[] = [];
 
-  // The workspace root carries the manifest's own worktrees, which are not
-  // reachable through any manifest entry, so it is swept like any other repo.
-  if (includeRoot) {
-    rows.push(...(await sweepRepo(g, ROOT_LABEL, paths.root, opts)));
-  }
-
-  for (const repository of manifest.repositories) {
-    const repoPath = resolveRepositoryPath(repository, paths);
-    rows.push(...(await sweepRepo(g, repository.name, repoPath, opts)));
-  }
-  return rows;
+  // A dry run only reads, so repositories can be judged side by side. A real
+  // run deletes worktrees and branches, so it takes one repository at a time.
+  const rows = await mapConcurrent(
+    sweepTargets(manifest.repositories, paths, includeRoot),
+    ({ name, path }) => sweepRepo(g, name, path, opts),
+    dryRun ? REPOSITORY_CONCURRENCY : 1,
+  );
+  return rows.flat();
 }
