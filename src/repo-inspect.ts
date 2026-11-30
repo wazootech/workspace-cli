@@ -1,6 +1,7 @@
 import { join } from "@std/path";
 import type { AheadBehind, GitRunner } from "./git.ts";
 import { hasDefaultBranchWorktree } from "./git.ts";
+import { REJECTED_GIT_DIR, skipsGitDir } from "./git-dir.ts";
 import { checkoutStatus } from "./git-status.ts";
 import { checkoutDefaultBranch } from "./origin-head.ts";
 import { pathExists } from "./runtime.ts";
@@ -19,7 +20,7 @@ export interface RepoInspection {
   upstream?: string;
   aheadBehind?: AheadBehind;
   dirty: boolean;
-  /** Set when `git status` failed, so branch and cleanliness are unknown. */
+  /** Set when git cannot read the checkout: branch and cleanliness unknown. */
   statusError?: string;
   defaultBranchCheckedOutInWorktree: boolean;
 }
@@ -56,6 +57,16 @@ export async function inspectRepo(
       exists: true,
       isGit: false,
       dirty: false,
+      defaultBranchCheckedOutInWorktree: false,
+    };
+  }
+  // Still a checkout, so it is reported, but as one git cannot read.
+  if (await skipsGitDir(g, repoPath)) {
+    return {
+      exists: true,
+      isGit: true,
+      dirty: false,
+      statusError: REJECTED_GIT_DIR,
       defaultBranchCheckedOutInWorktree: false,
     };
   }

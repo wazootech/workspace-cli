@@ -87,7 +87,9 @@ in manifest order.
   non-clean states fail the check. Untracked files at the root never count as
   dirty, and `--workspace <name>` checks only the named sub-workspace. A
   checkout whose `git status` fails is reported as `ERROR` with git's message,
-  and `update` leaves it alone (`INVALID`).
+  and `update` leaves it alone (`INVALID`). So is one whose `.git` directory git
+  does not accept (for example with `HEAD` missing), where git would otherwise
+  answer for an enclosing repository; `sweep` removes nothing for it.
 - `wspace init [--host <host>] [--owner <owner>] [<repo...>]` — one-time
   scaffold for an empty directory: writes a fresh `workspace.json` (schema v4)
   with optional host/owner and seeded shorthand entries, and creates the
@@ -121,8 +123,9 @@ in manifest order.
   lists every match, declared checkouts named `<query>` first, and exits `0` if
   there is at least one.
 - `wspace update` — fetch remotes and fast-forward only clean default branches,
-  including the workspace root's own checkout when it is a git repository.
-  Untracked workspace content (`repos/`, `worktrees/`) does not mark the root
+  including the workspace root's own checkout when it is a git repository. It
+  compares with and merges only `refs/remotes/origin/<default>`, never a local
+  branch or tag called `origin/<default>`. Untracked workspace content (`repos/`, `worktrees/`) does not mark the root
   dirty. `--workspace <name>` updates only the named sub-workspace and leaves
   the root out.
 - `wspace sweep [--dry-run] [--json] [--delete-remote] [--force] [--strict] [--offline]`
