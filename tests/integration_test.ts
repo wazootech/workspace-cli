@@ -4,13 +4,8 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { makeTempDir, readText } from "./helpers.ts";
 import { pathExists } from "@/runtime.ts";
 import { dirname, join } from "@std/path";
-import {
-  branchAb,
-  defaultBranch,
-  type GitRunner,
-  isDirty,
-  SystemGit,
-} from "@/git.ts";
+import { branchAb, defaultBranch, type GitRunner, SystemGit } from "@/git.ts";
+import { hasUncommittedWork } from "@/sweep-gates.ts";
 import { loadManifest, type ManifestPaths } from "@/manifest.ts";
 import { run } from "@/cli.ts";
 import { collectStatus } from "@/status.ts";
@@ -138,7 +133,7 @@ test("update fast-forwards a clean default branch", async () => {
         commits: 1,
       },
     ]);
-    assert.deepEqual(await isDirty(g, work), false);
+    assert.deepEqual(await hasUncommittedWork(g, work), false);
   } finally {
     await removeTempDir(dir);
   }

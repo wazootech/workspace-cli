@@ -3,12 +3,11 @@ import {
   deleteBranch,
   deleteRemoteBranch,
   fetch,
-  isDirty,
   type WorktreeEntry,
 } from "./git.ts";
 import type { ManifestPaths } from "./manifest-paths.ts";
 import { mapConcurrent, REPOSITORY_CONCURRENCY } from "./pool.ts";
-import { purgeDirectory } from "./purge.ts";
+import { removeWorktree, worktreeHold } from "./sweep-gates.ts";
 import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
 import { linkedWorktrees, sweepTargets } from "./sweep-targets.ts";
@@ -40,23 +39,6 @@ type ResolvedOptions = Required<
 > &
   Pick<SweepOptions, "gh">;
 
-/** Remove the worktree, falling back to a directory purge when git refuses. */
-async function removeWorktree(
-  g: GitRunner,
-  repoPath: string,
-  entry: WorktreeEntry,
-): Promise<string | undefined> {
-  const result = await g.run(["worktree", "remove", entry.path], repoPath);
-  if (result.code === 0) return undefined;
-  const strategy = await purgeDirectory(entry.path);
-  if (strategy === undefined) {
-    return result.stderr || "worktree remove failed";
-  }
-  // The registration still exists; prune drops it now the tree is gone.
-  await g.run(["worktree", "prune"], repoPath);
-  return undefined;
-}
-
 async function sweepWorktree(
   g: GitRunner,
   name: string,
@@ -79,13 +61,8 @@ async function sweepWorktree(
   // Narrowed to a definite branch, so every row below carries a branch name.
   const base = { name, branch, worktree: entry.path };
 
-  if (!opts.force && (await isDirty(g, entry.path))) {
-    return {
-      kind: "SKIP_DIRTY",
-      ...base,
-      detail: "uncommitted or untracked changes",
-    };
-  }
+  const hold = await worktreeHold(g, entry, opts.force);
+  if (hold) return { ...hold, ...base };
 
   const remote: RemoteProofOptions | undefined = opts.gh && {
     gh: opts.gh,
@@ -106,7 +83,7 @@ async function sweepWorktree(
     return { kind: "WOULD_REMOVE", ...base, detail };
   }
 
-  const removalError = await removeWorktree(g, repoPath, entry);
+  const removalError = await removeWorktree(g, repoPath, entry, opts.force);
   if (removalError !== undefined) {
     return { kind: "FAILED", ...base, detail: removalError };
   }
