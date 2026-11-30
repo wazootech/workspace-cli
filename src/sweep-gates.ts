@@ -1,0 +1,96 @@
+import { type GitRunner, type WorktreeEntry, worktreeList } from "./git.ts";
+import { purgeDirectory } from "./purge.ts";
+import { pathExists } from "./runtime.ts";
+
+// The steps of a sweep that decide whether anything may be deleted. Both delete
+// only on positive evidence: whatever cannot be established keeps the worktree.
+
+/**
+ * Whether a worktree holds work that exists only there. Throws when git cannot
+ * tell, because an unreadable tree is not a clean one.
+ */
+export async function hasUncommittedWork(
+  g: GitRunner,
+  cwd: string,
+): Promise<boolean> {
+  const result = await g.run(
+    [
+      "status",
+      "--porcelain",
+      // Spelled out so that no configuration can hide a new file.
+      "--untracked-files=normal",
+      "--ignore-submodules=none",
+    ],
+    cwd,
+  );
+  // A directory git cannot open may hold anything, yet status still exits 0.
+  const unread = result.stderr.includes("could not open directory");
+  if (result.code !== 0 || unread) {
+    throw new Error(result.stderr || `git status exited ${result.code}`);
+  }
+  return result.stdout.length > 0;
+}
+
+/** Why a worktree is left alone before any merge proof is looked for. */
+export interface Hold {
+  kind: "SKIP_LOCKED" | "SKIP_DIRTY" | "SKIP_UNREADABLE";
+  detail: string;
+}
+
+const unreadable = (reason: string): Hold => ({
+  kind: "SKIP_UNREADABLE",
+  detail: `cannot tell whether it is clean: ${reason}`,
+});
+
+/**
+ * What holds a worktree back, if anything. A lock is its owner saying "keep
+ * this", so `--force` does not override it.
+ */
+export async function worktreeHold(
+  g: GitRunner,
+  entry: WorktreeEntry,
+  force: boolean,
+): Promise<Hold | undefined> {
+  if (entry.locked) {
+    const detail = "locked; run `git worktree unlock` first";
+    return { kind: "SKIP_LOCKED", detail };
+  }
+  if (force) return undefined;
+  if (!(await pathExists(entry.path))) {
+    return unreadable("directory is missing (see `git worktree prune`)");
+  }
+  try {
+    if (!(await hasUncommittedWork(g, entry.path))) return undefined;
+    return { kind: "SKIP_DIRTY", detail: "uncommitted or untracked changes" };
+  } catch (error) {
+    return unreadable(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
+ * Remove a worktree, returning why when it could not be removed.
+ *
+ * Git drops a worktree's registration only once it has started deleting it. So a
+ * worktree still registered after a failure is one git refused to remove, and it
+ * is left alone. An unregistered one is a half-finished delete, such as Windows'
+ * "Filename too long", which a directory purge completes.
+ */
+export async function removeWorktree(
+  g: GitRunner,
+  repoPath: string,
+  entry: WorktreeEntry,
+  force: boolean,
+): Promise<string | undefined> {
+  const flags = force ? ["--force"] : [];
+  const result = await g.run(
+    ["worktree", "remove", ...flags, entry.path],
+    repoPath,
+  );
+  if (result.code === 0) return undefined;
+  const reason = result.stderr || "worktree remove failed";
+  // A readable list always holds the main worktree, so empty proves nothing.
+  const listed = await worktreeList(g, repoPath);
+  const refused = listed.some((other) => other.path === entry.path);
+  if (listed.length === 0 || refused) return reason;
+  return (await purgeDirectory(entry.path)) === undefined ? reason : undefined;
+}

@@ -143,3 +143,25 @@ whose PRs were merged. Decision 3's ladder gains a last rung:
   finds no proof in that case.
 - **Gates are unchanged.** The clean-tree gate and `--force` apply to a
   PR-proven branch exactly as to an offline-proven one.
+
+## Amendment (2026-11): the gates fail closed
+
+`sweep` deleted uncommitted work when it could not read a worktree (#193). A
+failed `git status` counted as clean, git then refused the removal, and decision
+9's purge deleted the directory anyway. This amends decisions 5 and 9.
+
+- **Cleanliness must be established.** A status that fails, or that exits 0 but
+  could not open a directory, is `SKIP_UNREADABLE`, as is a missing worktree
+  directory. The status call spells out `--untracked-files=normal`, so
+  `status.showUntrackedFiles=no` cannot hide a new file.
+- **A lock holds.** A locked worktree is `SKIP_LOCKED`. `--force` does not
+  override it.
+- **The purge only finishes what git began.** Git drops a worktree's
+  registration only once it has started deleting it. After a failed
+  `git worktree remove`, a worktree still registered was refused: the row is
+  `FAILED` and nothing is deleted. Only an unregistered one is purged, which
+  covers the long-path failure the purge exists for. An unreadable worktree list
+  counts as registered.
+- **`--force` is passed to git**, so git itself removes a dirty tree.
+- **Consequence:** a worktree git declines to remove for another reason, such as
+  one containing submodules, is now reported rather than purged.

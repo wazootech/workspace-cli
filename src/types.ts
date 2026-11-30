@@ -37,6 +37,8 @@ export type SweepAction =
       kind:
         | "SKIP_NOT_MERGED"
         | "SKIP_DIRTY"
+        | "SKIP_LOCKED"
+        | "SKIP_UNREADABLE"
         | "SKIP_DETACHED"
         | "SKIP_DEFAULT"
         | "SKIP_NO_DEFAULT"

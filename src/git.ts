@@ -46,18 +46,6 @@ export async function defaultBranch(
   return undefined;
 }
 
-export async function isDirty(
-  g: GitRunner,
-  cwd: string,
-  ignoreUntracked = false,
-): Promise<boolean> {
-  const args = ignoreUntracked
-    ? ["status", "--porcelain", "--untracked-files=no"]
-    : ["status", "--porcelain"];
-  const result = await g.run(args, cwd);
-  return result.code === 0 && result.stdout.length > 0;
-}
-
 export interface AheadBehind {
   ahead: number;
   behind: number;
@@ -151,6 +139,8 @@ export interface WorktreeEntry {
   head: string;
   /** Branch name, or undefined for a detached-HEAD worktree. */
   branch?: string;
+  /** Set by `git worktree lock`. */
+  locked?: boolean;
 }
 
 /**
@@ -185,6 +175,8 @@ export async function worktreeList(
       current.branch = line.slice("branch refs/heads/".length);
     } else if (line === "detached") {
       current.branch = undefined;
+    } else if (line === "locked" || line.startsWith("locked ")) {
+      current.locked = true;
     }
   }
   return entries;

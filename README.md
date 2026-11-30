@@ -123,11 +123,17 @@ in manifest order.
   leave the default branch moved on), by asking `gh` whether the branch's PR was
   merged into the default branch with a head equal to the branch tip or whose
   tree equals the branch tree. Pass `--offline` to skip the `gh` check; a
-  missing or failing `gh` leaves the offline result unchanged. Refusals
-  (`SKIP_NOT_MERGED`, `SKIP_DIRTY`, `SKIP_DETACHED`, `SKIP_DEFAULT`) are
-  reported rather than fatal, so the exit code is non-zero only when a mutation
-  actually broke; `--strict` promotes refusals too. `--force` overrides the
-  merge-proof and clean-tree gates. Remote branches are kept unless
+  missing or failing `gh` leaves the offline result unchanged. Whatever cannot
+  be established keeps the worktree: one that is locked (`SKIP_LOCKED`), or
+  whose cleanliness git cannot tell, such as a broken index, a missing directory
+  or a directory it cannot open (`SKIP_UNREADABLE`). Refusals
+  (`SKIP_NOT_MERGED`, `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`,
+  `SKIP_DETACHED`, `SKIP_DEFAULT`) are reported rather than fatal, so the exit
+  code is non-zero only when a mutation actually broke; `--strict` promotes
+  refusals too. `--force` overrides the merge-proof and clean-tree gates, never
+  a lock. A directory is purged only after git began removing it and could not
+  finish; when git refuses, the row is `FAILED` and nothing is deleted. Remote
+  branches are kept unless
   `--delete-remote` is passed. Fast-forwards are left to `wspace update`, so the
   usual pairing is `wspace sweep && wspace update`. `--dry-run` judges up to
   eight repositories at once; a real run takes them one at a time. See ADR-0006.
