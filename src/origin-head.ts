@@ -1,11 +1,11 @@
 import { join } from "@std/path";
 import { defaultBranch, type GitRunner } from "./git.ts";
+import { isOrdinaryGitDir } from "./git-dir.ts";
 import type { CheckoutStatus } from "./git-status.ts";
 import { environmentVariable, pathExists, readTextFile } from "./runtime.ts";
 
 /** Set, these make git read refs from somewhere other than `.git`. */
 const REDIRECTS = ["GIT_DIR", "GIT_COMMON_DIR"];
-const HEAD = /^(ref: refs\/\S+|[0-9a-f]{40}|[0-9a-f]{64})\n$/;
 const OBJECT_ID = /^([0-9a-f]{40}|[0-9a-f]{64})\n$/;
 const SYMREF = /^ref: refs\/remotes\/origin\/(\S+)\n$/;
 /** A branch name that is certainly valid and safe to use as a file path. */
@@ -31,10 +31,8 @@ async function readOrdinary(repoPath: string): Promise<string | undefined> {
   const gitDir = join(repoPath, ".git");
   const read = (file: string) => readTextFile(join(gitDir, file));
   const has = (file: string) => pathExists(join(gitDir, file));
-  // Git skips a `.git` it does not accept and answers from an enclosing
-  // repository. A `.git` file fails here too: HEAD cannot be read through it.
-  if (!HEAD.test(await read("HEAD")) || !(await has("objects"))) return;
-  if (await has("commondir")) return;
+  // A `.git` file fails here too: HEAD cannot be read through it.
+  if (!(await isOrdinaryGitDir(gitDir))) return;
   // Reftable, or any later ref storage, has to be declared in the config.
   if (/refstorage/i.test(await read("config"))) return;
 

@@ -23,6 +23,7 @@ export class SystemGit implements GitRunner {
   }
 }
 
+/** The bare name of the branch `origin/HEAD` points at, or `main`/`master`. */
 export async function defaultBranch(
   g: GitRunner,
   cwd: string,
@@ -32,7 +33,8 @@ export async function defaultBranch(
     cwd,
   );
   if (result.code === 0 && result.stdout) {
-    return result.stdout.replace(/^origin\//, "");
+    // Another ref called `origin/<branch>` makes git print a longer name.
+    return result.stdout.replace(/^(?:(?:refs\/)?remotes\/)?origin\//, "");
   }
   for (const candidate of ["main", "master"]) {
     const probe = await g.run(
@@ -51,10 +53,14 @@ export interface AheadBehind {
   behind: number;
 }
 
+/**
+ * Distance from the checked-out branch's configured upstream, with `ref`, the
+ * full name of that upstream, counted against when status gives no distance.
+ */
 export async function branchAb(
   g: GitRunner,
   cwd: string,
-  upstream: string,
+  ref: string,
 ): Promise<AheadBehind | undefined> {
   const porcelain = await g.run(["status", "--porcelain=v2", "--branch"], cwd);
   if (porcelain.code === 0) {
@@ -65,8 +71,17 @@ export async function branchAb(
       }
     }
   }
+  return await revListAb(g, cwd, ref);
+}
+
+/** Commits `HEAD` is ahead of and behind `ref`. Pass a full ref name. */
+export async function revListAb(
+  g: GitRunner,
+  cwd: string,
+  ref: string,
+): Promise<AheadBehind | undefined> {
   const count = await g.run(
-    ["rev-list", "--left-right", "--count", `HEAD...${upstream}`],
+    ["rev-list", "--left-right", "--count", `HEAD...${ref}`],
     cwd,
   );
   if (count.code !== 0 || !count.stdout) {

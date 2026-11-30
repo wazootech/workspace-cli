@@ -22,6 +22,7 @@ const packed = async (work: string, ...args: string[]) => {
   await git(work, ...args);
   await git(work, "pack-refs", "--all");
 };
+const RECURSIVE = { recursive: true };
 
 const FROM_DISK: [string, string, Arrange][] = [
   ["a fresh clone, with a packed target", "main", async () => {}],
@@ -53,23 +54,9 @@ for (const [name, expected, arrange] of FROM_DISK) {
   });
 }
 
-/**
- * A checkout inside the clone whose `.git` git rejects, so git answers from the
- * clone around it although the inner ref files name another branch.
- */
-const nested =
-  (damage: Arrange): Arrange =>
-  async (work, dir) => {
-    const inner = join(work, "inner");
-    await cp(join(work, ".git"), join(inner, ".git"), { recursive: true });
-    await pointAt(inner, "refs/remotes/origin/inner");
-    await put(inner, "refs/remotes/origin/inner", `${await headOid(inner)}\n`);
-    await damage(inner, dir);
-    return inner;
-  };
-
 const LONG = `${"a".repeat(120)}/${"b".repeat(120)}`;
-const SHADOWED = "remotes/origin/main";
+/** Git lengthens a shadowed name; the answer is still the bare branch. */
+const SHADOWED = "main";
 /** Git for Windows cannot open the long target's path, so it has no answer. */
 const LONG_ANSWER = process.platform === "win32" ? undefined : LONG;
 
@@ -194,14 +181,6 @@ const FALLBACKS: [string, string | undefined, Arrange][] = [
       await git(w, "config", "extensions.refstorage", "files");
     },
   ],
-  ["a commondir file", undefined, (w) => put(w, "commondir", "../gone\n")],
-  ["a .git without HEAD", "main", nested((w) => rm(join(w, ".git", "HEAD")))],
-  ["a .git with a junk HEAD", "main", nested((w) => put(w, "HEAD", "junk\n"))],
-  [
-    "a .git without objects",
-    "main",
-    nested((w) => rm(join(w, ".git", "objects"), { recursive: true })),
-  ],
 ];
 
 for (const [name, expected, arrange] of FALLBACKS) {
@@ -213,5 +192,35 @@ for (const [name, expected, arrange] of FALLBACKS) {
       onDisk: undefined,
     });
     assert.ok(calls.includes("symbolic-ref"), calls.join());
+  });
+}
+
+/**
+ * A checkout inside the clone whose `.git` git rejects. Git would answer from
+ * the clone around it, although the inner ref files name another branch.
+ */
+const nested =
+  (damage: Arrange): Arrange =>
+  async (work, dir) => {
+    const inner = join(work, "inner");
+    await cp(join(work, ".git"), join(inner, ".git"), { recursive: true });
+    await pointAt(inner, "refs/remotes/origin/inner");
+    await put(inner, "refs/remotes/origin/inner", `${await headOid(inner)}\n`);
+    await damage(inner, dir);
+    return inner;
+  };
+
+const REJECTED: [string, Arrange][] = [
+  ["without HEAD", (w) => rm(join(w, ".git", "HEAD"))],
+  ["with a junk HEAD", (w) => put(w, "HEAD", "junk\n")],
+  ["without objects", (w) => rm(join(w, ".git", "objects"), RECURSIVE)],
+  ["with a stray commondir", (w) => put(w, "commondir", "../gone\n")],
+];
+
+for (const [name, damage] of REJECTED) {
+  test(`no branch is read for a .git ${name}`, async () => {
+    const { calls, found, onDisk } = await inspectAfter(nested(damage));
+    assert.deepEqual([found, onDisk], [undefined, undefined]);
+    assert.deepEqual(calls, ["rev-parse"]);
   });
 }

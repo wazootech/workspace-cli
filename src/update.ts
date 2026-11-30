@@ -1,5 +1,5 @@
 import type { GitRunner } from "./git.ts";
-import { branchAb, fastForwardMerge, fetch } from "./git.ts";
+import { fastForwardMerge, fetch, revListAb } from "./git.ts";
 import { type ManifestPaths, resolveRepositoryPath } from "./manifest-paths.ts";
 import { mapConcurrent } from "./pool.ts";
 import {
@@ -83,7 +83,10 @@ async function planRepoUpdate(
   }
 
   const upstream = `origin/${defaultBranchName}`;
-  const ab = await branchAb(g, repoPath, upstream);
+  // Git reads `origin/<default>` as a tag or local branch of that name first.
+  // Counting and merging both use the full name, so they agree.
+  const ref = `refs/remotes/${upstream}`;
+  const ab = await revListAb(g, repoPath, ref);
   if (!ab) {
     return {
       kind: "SKIP_NO_DEFAULT",
@@ -106,7 +109,7 @@ async function planRepoUpdate(
     };
   }
 
-  const ok = await fastForwardMerge(g, repoPath, upstream);
+  const ok = await fastForwardMerge(g, repoPath, ref);
   return ok
     ? { kind: "FAST_FORWARD", name, commits: ab.behind }
     : {

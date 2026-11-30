@@ -74,7 +74,7 @@ async function trackingState(
   return {
     upstream: configured,
     upstreamRefExists: true,
-    aheadBehind: await branchAb(g, repoPath, configured),
+    aheadBehind: await branchAb(g, repoPath, ref),
   };
 }
 

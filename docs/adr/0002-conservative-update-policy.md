@@ -41,3 +41,13 @@ not user work. Scoped runs (`--workspace <name>`) leave the root out of both
   something `update` refuses to touch.
 - CI and handoff workflows can rely on the command never rewinding or deleting
   local state.
+
+## Amendment (2026-11): the upstream is the remote-tracking ref
+
+Git reads the short name `origin/<default>` as a tag or local branch of that name
+before the remote-tracking ref, so `update` could fast-forward to a branch that
+was never pushed
+([#207](https://github.com/wazootech/workspace-cli/issues/207)). The upstream in
+steps 2 and 4 is `refs/remotes/origin/<default>`. The count and the merge both
+read it by that full name, whatever upstream the branch is configured to track,
+so a reported fast-forward is the one that was made.
