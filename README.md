@@ -304,6 +304,73 @@ bun run build
 Building needs Bun; `deno install` above needs a Deno runtime (v2+). The built
 `wspace` binary has no runtime dependencies.
 
+### Prebuilt binaries
+
+A [GitHub release](https://github.com/wazootech/workspace-cli/releases) can also
+carry self-contained binaries built from the tagged source. They need no Deno,
+Node or Bun, only `git` on `PATH` (and `gh` for the features that call it). Not
+every version has them: when the releases page lists no binary for a version,
+install it from JSR as above.
+
+| Platform            | Asset                    |
+| ------------------- | ------------------------ |
+| Linux x64 (glibc)   | `wspace-linux-x64`       |
+| Linux arm64 (glibc) | `wspace-linux-arm64`     |
+| macOS Intel         | `wspace-darwin-x64`      |
+| macOS Apple silicon | `wspace-darwin-arm64`    |
+| Windows x64         | `wspace-windows-x64.exe` |
+
+Each asset has a `.sha256` file beside it. Download both and verify before
+running. The commands below fetch the latest release; to pin a version, replace
+`latest/download` with `download/v<version>`.
+
+Linux (on arm64, use `wspace-linux-arm64`; on Alpine and other musl systems, use
+JSR):
+
+```sh
+asset=wspace-linux-x64
+base=https://github.com/wazootech/workspace-cli/releases/latest/download
+curl -fsSL -O "$base/$asset" -O "$base/$asset.sha256" &&
+  sha256sum -c "$asset.sha256" &&
+  mkdir -p ~/.local/bin &&
+  install -m 755 "$asset" ~/.local/bin/wspace
+```
+
+macOS (on an Intel Mac, use `wspace-darwin-x64`):
+
+```sh
+asset=wspace-darwin-arm64
+base=https://github.com/wazootech/workspace-cli/releases/latest/download
+curl -fsSL -O "$base/$asset" -O "$base/$asset.sha256" &&
+  shasum -a 256 -c "$asset.sha256" &&
+  mkdir -p ~/.local/bin &&
+  install -m 755 "$asset" ~/.local/bin/wspace
+```
+
+Windows (PowerShell):
+
+```powershell
+$asset = "wspace-windows-x64.exe"
+$base = "https://github.com/wazootech/workspace-cli/releases/latest/download"
+Invoke-WebRequest "$base/$asset" -OutFile $asset -UseBasicParsing
+Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256" -UseBasicParsing
+$expected = (-split (Get-Content "$asset.sha256"))[0]
+if ($expected -and (Get-FileHash $asset -Algorithm SHA256).Hash -eq $expected) {
+  New-Item -ItemType Directory -Force "$HOME\bin" | Out-Null
+  Move-Item -Force $asset "$HOME\bin\wspace.exe"
+} else {
+  throw "Checksum not verified: do not run $asset"
+}
+```
+
+Put `~/.local/bin` or `$HOME\bin` on `PATH` if it is not there already. With the
+GitHub CLI, `gh release download -R wazootech/workspace-cli -p
+'wspace-linux-x64*'` fetches an asset and its checksum in one step.
+
+The checksum comes from the same release, so it detects a damaged download, not a
+tampered release. The binaries are not signed with a developer certificate or
+notarized, so macOS or Windows may block a copy downloaded through a browser.
+
 ### Running without a Deno install
 
 JSR also serves the package in Node-compatible form, which needs no Deno
@@ -327,7 +394,32 @@ bun run ci
 Runs `bun fmt --check`, Oxlint, `lint:imports`, `bun check`, `check:manifests`
 (`package.json` and `jsr.json` agree), and `bun test` (includes integration
 tests against real local git repositories). `bun run publish:dry` runs
-`jsr publish --dry-run`.
+`jsr publish --dry-run`. `bun run build && bun scripts/smoke-binary.ts ./wspace`
+compiles the binary and runs it against a temporary workspace.
+
+### Releasing
+
+Merging a version bump to `main` publishes it to JSR (`publish.yml`). That
+creates no tag and no GitHub release, so binaries are a separate step: after the
+JSR publish succeeds, a person creates the release on the bump commit.
+
+```sh
+gh release create v<version> --repo wazootech/workspace-cli \
+  --target <full sha of the bump commit> --title v<version> --generate-notes
+```
+
+Publishing the release runs `release-binaries.yml`. It builds each binary on a
+runner of its own platform, smoke-tests it, and attaches all five with their
+checksums only if every build passed.
+
+- The tag must be `v` followed by the version in `jsr.json`.
+- The tagged commit must contain the workflow, so older versions get no binaries.
+- A release that a workflow creates with `GITHUB_TOKEN` starts no run. Run
+  `release-binaries.yml` by hand with the tag instead.
+- A manual run without a tag builds and tests every platform and attaches
+  nothing.
+- Assets are never overwritten. After a partial upload, delete the release's
+  binary assets and run the workflow again.
 
 ## Docs
 

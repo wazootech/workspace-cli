@@ -1,9 +1,10 @@
 # Deno test artifact created in test directories during runs
 **/.test.json
 
-# Built binary
+# Built binaries (dist/ holds the per-platform release builds)
 /wspace
 /wspace.exe
+/dist/
 
 # OS noise
 .DS_Store
