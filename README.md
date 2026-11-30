@@ -269,10 +269,15 @@ deno install -g -A --name wspace jsr:@wazoo/workspace/cli
 
 Use the `/cli` subpath export — the runnable CLI entry — not the bare
 `jsr:@wazoo/workspace` package (which exposes the library and produces a no-op
-`wspace` when installed globally). `-A` grants the read/write/run permissions
-`wspace` needs; omit it if you prefer to grant specific flags (e.g.
-`--allow-read --allow-write --allow-run=git,gh,robocopy,rmdir,rm`) or use
-Prompts.
+`wspace` when installed globally). `-A` grants the permissions `wspace` needs;
+omit it if you prefer to grant specific flags (e.g.
+`--allow-read --allow-write --allow-env --allow-run=git,gh,robocopy,rmdir,rm`)
+or use Prompts.
+
+On Windows, `wspace` reads local repository state by starting Git for Windows'
+`git.exe` directly (`<git>\mingw64\bin\git.exe`), skipping the launcher on
+`PATH`. A restricted `--allow-run` list can add that path; without it `wspace`
+uses `git`, which is slower.
 
 If a release you just published still resolves to the previous version, Deno's
 24-hour dependency age policy is holding it back. Add `--min-dep-age 0` to the

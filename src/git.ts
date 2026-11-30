@@ -1,3 +1,4 @@
+import { isLocalRead, runLocalRead } from "./git-binary.ts";
 import { runProcess } from "./runtime.ts";
 
 export interface GitResult {
@@ -14,6 +15,10 @@ export class SystemGit implements GitRunner {
   constructor(private readonly git: string = "git") {}
 
   async run(args: string[], cwd?: string): Promise<GitResult> {
+    // Only the default `git` takes the shortcut: `gh` runs through here too.
+    if (this.git === "git" && isLocalRead(args)) {
+      return await runLocalRead(args, cwd);
+    }
     return await runProcess(this.git, args, { cwd });
   }
 }
