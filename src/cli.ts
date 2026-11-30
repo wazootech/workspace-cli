@@ -82,8 +82,8 @@ Options:
 Sweep Command:
   sweep               Remove every linked worktree whose branch is already
                       merged, workspace-wide. Discovers worktrees from
-                      git (no on-disk convention) and only deletes after
-                      proving the merge. Refusals are reported, not fatal.
+                      git (no on-disk convention) and keeps any branch with
+                      no proven, merged work. Refusals are reported, not fatal.
 
 Path Command:
   path                Fuzzy-find a workspace directory. A declared checkout named

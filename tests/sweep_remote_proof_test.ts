@@ -4,47 +4,25 @@ import { writeFile } from "node:fs/promises";
 import { makeTempDir } from "./helpers.ts";
 import { pathExists } from "@/runtime.ts";
 import { join } from "@std/path";
-import type { GitResult, GitRunner } from "@/git.ts";
 import { runSweep, type SweepOptions } from "@/sweep.ts";
 import {
   addWorktree,
+  fakeGh,
   g,
   makeRepoWithMain,
+  mergedPr,
   pathsFor,
   removeTempDir,
+  sha,
 } from "./sweep_helpers.ts";
 
 // The remote proof tier: a squash- or rebase-merged PR leaves `main` moved on,
 // so no offline tier can see it, and `gh` is asked whether the PR was merged.
 // A scripted `gh` keeps these tests hermetic.
 
-interface FakeGh extends GitRunner {
-  calls: string[][];
-}
-
-function fakeGh(result: Partial<GitResult> | Error): FakeGh {
-  const calls: string[][] = [];
-  return {
-    calls,
-    run(args: string[]): Promise<GitResult> {
-      calls.push(args);
-      if (result instanceof Error) return Promise.reject(result);
-      return Promise.resolve({ code: 0, stdout: "[]", stderr: "", ...result });
-    },
-  };
-}
-
-function prList(...prs: Array<{ number: number; headRefOid: string }>): string {
-  return JSON.stringify(prs);
-}
-
-async function sha(dir: string, ref: string): Promise<string> {
-  return (await g.run(["rev-parse", ref], dir)).stdout;
-}
-
 /**
  * A pushed feature branch whose PR was squash-merged: main gained an unrelated
- * commit too, so tree equality, an empty diff, and ancestry all fail offline.
+ * commit too, so tree equality and ancestry both fail offline.
  */
 async function squashMergedBranch(dir: string, branch: string) {
   const work = await makeRepoWithMain(dir, "a");
@@ -88,7 +66,7 @@ test("a merged PR whose head is the branch tip is proven", async () => {
   const dir = await makeTempDir();
   try {
     const { wt, prHead } = await squashMergedBranch(dir, "feat/squashed");
-    const gh = fakeGh({ stdout: prList({ number: 7, headRefOid: prHead }) });
+    const gh = mergedPr(7, prHead);
     const rows = await sweep(dir, { dryRun: true, gh });
     assert.deepEqual(rows[0].kind, "WOULD_REMOVE");
     assert.deepEqual(rows[0].detail, "PR #7 merged, tip == PR head");
@@ -115,7 +93,7 @@ test("a rebased local tip with the PR head's tree is proven", async () => {
     );
     assert((await sha(wt, "HEAD")) !== prHead, "tip must differ from PR head");
 
-    const gh = fakeGh({ stdout: prList({ number: 9, headRefOid: prHead }) });
+    const gh = mergedPr(9, prHead);
     const rows = await sweep(dir, { dryRun: true, gh });
     assert.deepEqual(rows[0].kind, "WOULD_REMOVE");
     assert.deepEqual(rows[0].detail, "PR #9 merged, tip tree == PR head");
@@ -132,7 +110,7 @@ test("work added after the PR merged is never proven", async () => {
     await g.run(["add", "."], wt);
     assert((await g.run(["commit", "-m", "more"], wt)).code === 0);
 
-    const gh = fakeGh({ stdout: prList({ number: 7, headRefOid: prHead }) });
+    const gh = mergedPr(7, prHead);
     const rows = await sweep(dir, { dryRun: true, gh });
     assert.deepEqual(rows[0].kind, "SKIP_NOT_MERGED");
     assert(await pathExists(wt), "worktree with new work survives");
@@ -146,7 +124,7 @@ test("a PR head that is a different commit is not proof", async () => {
   try {
     await squashMergedBranch(dir, "feat/other-pr");
     const unrelated = "0".repeat(40);
-    const gh = fakeGh({ stdout: prList({ number: 3, headRefOid: unrelated }) });
+    const gh = mergedPr(3, unrelated);
     const rows = await sweep(dir, { dryRun: true, gh });
     assert.deepEqual(rows[0].kind, "SKIP_NOT_MERGED");
   } finally {
@@ -185,7 +163,7 @@ test("the dirty-tree gate still applies to a PR-proven branch", async () => {
   try {
     const { wt, prHead } = await squashMergedBranch(dir, "feat/dirty-pr");
     await writeFile(join(wt, "scratch.md"), "notes\n");
-    const gh = fakeGh({ stdout: prList({ number: 7, headRefOid: prHead }) });
+    const gh = mergedPr(7, prHead);
     const rows = await sweep(dir, { gh });
     assert.deepEqual(rows[0].kind, "SKIP_DIRTY");
     assert(await pathExists(join(wt, "scratch.md")), "untracked file survives");
@@ -210,7 +188,7 @@ test("a real sweep fetches a PR head it lacks; a dry run does not", async () => 
       (await g.run(["push", join(dir, "a.git"), "HEAD:refs/pull/5/head"], seed))
         .code === 0,
     );
-    const gh = fakeGh({ stdout: prList({ number: 5, headRefOid: prHead }) });
+    const gh = mergedPr(5, prHead);
 
     const preview = await sweep(dir, { dryRun: true, gh });
     assert.deepEqual(

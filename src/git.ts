@@ -195,16 +195,6 @@ export async function treeHash(
   return result.code === 0 && result.stdout ? result.stdout : undefined;
 }
 
-/** True when the two refs have no diff between them. */
-export async function diffQuiet(
-  g: GitRunner,
-  cwd: string,
-  a: string,
-  b: string,
-): Promise<boolean> {
-  return (await g.run(["diff", "--quiet", a, b], cwd)).code === 0;
-}
-
 /** Number of commits in a rev-list range, or undefined when unresolvable. */
 export async function revListCount(
   g: GitRunner,

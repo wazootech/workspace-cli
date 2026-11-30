@@ -60,7 +60,8 @@ is already merged.
    ladder is cheapest-first: tree equality, then an empty diff, then zero
    commits ahead of the baseline. These tiers are what authorise cleanup of
    rebase and squash merges, whose commits have different SHAs than anything on
-   the default branch and which `git branch -d` refuses to delete.
+   the default branch and which `git branch -d` refuses to delete. **The
+   empty-diff tier was later removed; see the last amendment.**
 
 4. **The baseline is `origin/<default>`** when that ref exists, falling back to
    the local default branch. This is load-bearing: immediately after a merge the
@@ -119,9 +120,9 @@ is already merged.
 ## Amendment (2026-11): a remote proof tier for squash merges
 
 Coverage proved insufficient (#170). After a squash merge the default branch has
-moved on, so tree equality, an empty diff, and ancestry all fail for the feature
-branch, and `wspace sweep --dry-run` reported `SKIP_NOT_MERGED` for branches
-whose PRs were merged. Decision 3's ladder gains a last rung:
+moved on, so tree equality and ancestry both fail for the feature branch, and
+`wspace sweep --dry-run` reported `SKIP_NOT_MERGED` for branches whose PRs were
+merged. Decision 3's ladder gains a last rung:
 
 - **Remote tier.** When every offline tier fails and a `gh` runner is available,
   run `gh pr list --head <branch> --base <default> --state merged`. The branch
@@ -165,3 +166,88 @@ failed `git status` counted as clean, git then refused the removal, and decision
 - **`--force` is passed to git**, so git itself removes a dirty tree.
 - **Consequence:** a worktree git declines to remove for another reason, such as
   one containing submodules, is now reported rather than purged.
+
+## Amendment (2026-11): a branch must have done work
+
+`sweep` deleted new worktrees and their branches
+([#179](https://github.com/wazootech/workspace-cli/issues/179)). A branch with
+no commits equals the default branch, or is contained in it once that moves on,
+so every offline tier of decision 3 accepted it. This amends decisions 3 and 5:
+the merge-proof gate now asks both whether the branch did work and whether that
+work is merged, and answers `SKIP_NO_WORK` when the first cannot be shown.
+
+- **A branch that never moved is kept.** When every entry of the branch's reflog
+  names one commit and none wrote it, the branch has done nothing, whatever it
+  was created from. No merge proof, local or remote, overrides this. A reflog git
+  cannot read keeps the branch too.
+- **A local proof counts only for a tip the branch wrote.** Local refs show a
+  merge when the tip is already in the default branch (fast-forward or merge
+  commit), or by tree equality. A new branch passes the same checks, so the
+  reflog must also show that an operation on this branch wrote the tip: `commit`,
+  `cherry-pick`, `revert`, `am`, a merge commit, or a rebase that rewrote
+  commits. Fast-forwards, resets and rebases that rewrite nothing are not work.
+- **Otherwise `gh` must vouch.** A merged PR from this branch name into the
+  default branch must have the tip as its head or, for a branch ahead of the
+  default branch, a head with the same tree. For a tip already in the default
+  branch only the same head counts, because its tree is just a default-branch
+  tree.
+- **Without a reflog, commits of its own still count.** With the reflog disabled
+  or fully expired, a branch ahead of the default branch can still be proven
+  locally, as before. A tip already in the default branch then needs `gh`.
+- **Commits of its own must change files.** A branch ahead of the baseline must
+  also differ from the commit it forked from, however it was proven. Empty
+  commits and merges of the default branch otherwise match the baseline
+  trivially.
+- **The empty-diff tier is removed** (decision 3). Between two different trees,
+  `git diff --quiet` reports nothing when something hides the difference:
+  `diff.ignoreSubmodules`, a submodule's `ignore` setting (also from a committed
+  `.gitmodules`) or a `textconv` driver, and each let a sweep delete unmerged
+  work. `--ignore-submodules=none` does not stop a driver. Without any of these
+  it fires only for tree objects git does not write itself, such as a legacy
+  `100664` file mode or an empty subdirectory entry, and those are now kept.
+- **Every ref is read fully qualified** (amends decision 4). Git resolves a short
+  name to a tag or local branch before a remote-tracking ref, so the proof reads
+  `refs/heads/<branch>` and `refs/remotes/origin/<default>`, or
+  `refs/heads/<default>` as the fallback. A tag named like the branch, a local
+  branch named `origin/<default>` and a tag named `<default>` each let a sweep
+  delete unmerged work. The same local branch makes git report the default branch
+  as `remotes/origin/<default>`, which `sweep` reduces to `<default>`, so the
+  default branch stays untargetable.
+- **`--force` is the override.** No narrower flag was added.
+
+Rejected: requiring an upstream or comparing against the ref the branch was
+created from. `git worktree add -b <name> <path> origin/main` sets an upstream by
+default, and a new branch created from a remote branch has one too. A creation
+ref that has since moved says nothing about the branch.
+
+What the evidence cannot distinguish. These are **kept** although their content
+is merged:
+
+- a branch that never moved but already carried merged commits: a review
+  checkout of a remote branch, or `git switch -c` after committing on a detached
+  HEAD;
+- a branch fast-forwarded or reset to the default branch after its own work
+  landed, which is the same as one being reused for the next task;
+- a tip the branch only pulled or reset to, such as a commit added on GitHub
+  before the merge, unless `gh` reports a merged PR for it;
+- a fast-forward or merge-commit branch whose reflog is disabled
+  (`core.logAllRefUpdates=false`) or expired, unless `gh` reports its tip;
+- a branch whose commits were written without a recognised reflog subject
+  (`GIT_REFLOG_ACTION`, `git update-ref`), unless `gh` reports a merged PR;
+- a branch whose partly expired reflog holds only entries for one commit that
+  wrote nothing;
+- a squash-merged branch that then merged the default branch back in, because it
+  no longer differs from its fork point.
+
+These are **removed** although the worktree may still be wanted:
+
+- with the reflog disabled or fully expired, a new branch created from or reset
+  onto a squash- or rebase-merged remote branch, which looks like the branch that
+  did that work;
+- a branch still on its own merged commit, even when its owner means to go on
+  working there, including one reset back to an earlier commit of its own;
+  locking the worktree (`git worktree lock`) holds it;
+- a branch that has moved since creation and that `gh` matches to a merged PR of
+  the same name, whoever wrote the commits;
+- a new branch that reuses the name of a merged PR, was fast-forwarded and sits
+  exactly on that PR's head.

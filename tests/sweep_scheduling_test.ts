@@ -5,7 +5,7 @@ import type { GitResult, GitRunner } from "@/git.ts";
 import { runSweep, type SweepOptions } from "@/sweep.ts";
 import { makeTempDir } from "./helpers.ts";
 import {
-  addWorktree,
+  addMergedWorktree,
   g,
   makeRepoWithMain,
   pathsFor,
@@ -60,7 +60,7 @@ async function sweep(
 }
 
 const withWorktree = (work: string, dir: string, name: string) =>
-  addWorktree(work, dir, `feat/${name}`);
+  addMergedWorktree(work, dir, `feat/${name}`);
 
 test("a repository without worktrees costs two git processes", async () => {
   const { rows, calls } = await sweep({ dryRun: true }, async () => {});

@@ -1,29 +1,54 @@
 import type { GitRunner } from "./git.ts";
-import { diffQuiet, hasRef, revListCount, treeHash } from "./git.ts";
+import { hasRef, revListCount, treeHash } from "./git.ts";
+import {
+  provePullRequestMerged,
+  type RemoteProofOptions,
+} from "./sweep-pr-proof.ts";
+import { branchHistory, changesFiles } from "./sweep-work.ts";
 
-/** How a merge was proven, for the human-readable detail column. */
-export interface Proof {
+/** What was concluded about one branch. Only `MERGED` permits removal. */
+export interface Verdict {
+  kind: "MERGED" | "SKIP_NOT_MERGED" | "SKIP_NO_WORK";
+  /** How the merge was proven, or what could not be established. */
   detail: string;
 }
 
-/** What the remote (`gh`) proof tier needs beyond the local ladder. */
-export interface RemoteProofOptions {
-  /** A `gh` runner. When omitted the sweep is offline-only. */
-  gh: GitRunner;
-  /** The default branch a PR must have been merged into. */
-  baseBranch: string;
-  /** Fetch a PR head that is missing locally. Off for `--dry-run`. */
-  fetchMissing: boolean;
+const noWork = (detail: string): Verdict => ({ kind: "SKIP_NO_WORK", detail });
+
+/** A baseline ref as people write it, for the detail column. */
+const shortName = (ref: string) =>
+  ref.replace(/^refs\/(?:remotes|heads)\//, "");
+
+/**
+ * How local refs show that the baseline holds the branch: its tip is already
+ * there (fast-forward or merge commit), or the content is (a rebase merge).
+ * Content is compared by tree, which no diff setting or driver can hide.
+ */
+async function localProof(
+  g: GitRunner,
+  cwd: string,
+  baseline: string,
+  ref: string,
+  contained: boolean,
+): Promise<string | undefined> {
+  if (contained) return `contained in ${shortName(baseline)}`;
+  const baselineTree = await treeHash(g, cwd, baseline);
+  const branchTree = await treeHash(g, cwd, ref);
+  if (baselineTree !== undefined && baselineTree === branchTree) {
+    return `trees identical (${baselineTree.slice(0, 7)})`;
+  }
+  return undefined;
 }
 
 /**
- * Prove that `branch`'s work is already contained in `baseline`.
+ * Prove that `branch` did work and that `baseline` holds it (see ADR-0006).
  *
- * The ladder is cheapest-first. The offline tiers (tree equality, an empty
- * diff, ancestry) come first. They authorise cleanup of rebase merges, but a
- * squash merge leaves `main` moved on, so none of them can see it. Only when
- * all of them fail, and a `gh` runner is supplied, does the remote tier ask
- * GitHub whether the branch's PR was merged (see ADR-0006).
+ * Merged is not enough: a new branch is contained in the default branch exactly
+ * as a fast-forwarded one is. A local proof counts only when the reflog shows
+ * that the branch wrote its tip, or, with no reflog to ask, when it has commits
+ * of its own. Otherwise `gh` must report a merged PR from this branch: its head
+ * is the tip or, for a squash merge, has the same tree. A branch that never
+ * moved since it was created is kept whatever else holds.
  */
 export async function proveMerged(
   g: GitRunner,
@@ -31,115 +56,43 @@ export async function proveMerged(
   baseline: string,
   branch: string,
   remote?: RemoteProofOptions,
-): Promise<Proof | undefined> {
-  const baselineTree = await treeHash(g, cwd, baseline);
-  const branchTree = await treeHash(g, cwd, branch);
-  if (baselineTree !== undefined && baselineTree === branchTree) {
-    return { detail: `trees identical (${baselineTree.slice(0, 7)})` };
-  }
-  if (await diffQuiet(g, cwd, baseline, branch)) {
-    return { detail: `no diff against ${baseline}` };
-  }
-  const ahead = await revListCount(g, cwd, `${baseline}..${branch}`);
-  if (ahead === 0) {
-    return { detail: `contained in ${baseline}` };
-  }
-  if (remote && branchTree !== undefined) {
-    return await provePullRequestMerged(g, cwd, branch, branchTree, remote);
-  }
-  return undefined;
-}
+): Promise<Verdict> {
+  // Fully qualified, so that a tag of the same name is never judged instead.
+  const ref = `refs/heads/${branch}`;
+  const history = await branchHistory(g, cwd, ref);
+  if (!history) return noWork("cannot read the branch's reflog");
+  if (history.unused) return noWork("not moved since the branch was created");
 
-interface PullRequest {
-  number: number;
-  headRefOid: string;
-}
+  const found = await g.run(["rev-parse", "--verify", "--quiet", ref], cwd);
+  const tip = found.stdout;
+  const contained = (await revListCount(g, cwd, `${baseline}..${ref}`)) === 0;
+  const local = await localProof(g, cwd, baseline, ref, contained);
+  const own = history.wrote.has(tip) || (!history.recorded && !contained);
 
-/** Parse `gh pr list --json number,headRefOid`, dropping malformed rows. */
-function parsePullRequests(stdout: string): PullRequest[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    return [];
+  let proof = own ? local : undefined;
+  if (proof === undefined && remote) {
+    // A tip in the baseline is one of its commits: only the same SHA counts.
+    const tree = contained ? undefined : await treeHash(g, cwd, ref);
+    const head = { branch, tip, tree };
+    proof = await provePullRequestMerged(g, cwd, head, remote);
   }
-  if (!Array.isArray(parsed)) return [];
-  const rows: PullRequest[] = [];
-  for (const item of parsed as unknown[]) {
-    const row = item as Partial<PullRequest> | null;
-    if (typeof row?.number === "number" && typeof row.headRefOid === "string") {
-      rows.push({ number: row.number, headRefOid: row.headRefOid });
+  if (proof === undefined) {
+    if (local !== undefined) {
+      return noWork(`${local}, but nothing shows this branch made its tip`);
     }
+    const detail = `no merge proof against ${shortName(baseline)}`;
+    return { kind: "SKIP_NOT_MERGED", detail };
   }
-  return rows;
-}
-
-/** The tree of a PR head, fetching `refs/pull/<n>/head` once if it is absent. */
-async function pullRequestTree(
-  g: GitRunner,
-  cwd: string,
-  pr: PullRequest,
-  fetchMissing: boolean,
-): Promise<string | undefined> {
-  const tree = await treeHash(g, cwd, pr.headRefOid);
-  if (tree !== undefined || !fetchMissing) return tree;
-  await g.run(["fetch", "origin", `refs/pull/${pr.number}/head`], cwd);
-  return await treeHash(g, cwd, pr.headRefOid);
+  // Empty commits, or a merge of the default branch, match it trivially.
+  if (!contained && !(await changesFiles(g, cwd, baseline, ref))) {
+    return noWork("its commits change no files");
+  }
+  return { kind: "MERGED", detail: proof };
 }
 
 /**
- * Remote tier: a merged PR into the default branch whose head is the branch tip
- * (same SHA) or whose head tree equals the branch tree. A tip that has moved
- * past the PR head with new content matches neither, so post-merge work is
- * never swept. Any `gh` failure (not installed, not authenticated, offline)
- * yields no proof, which leaves the ladder's offline result unchanged.
- */
-async function provePullRequestMerged(
-  g: GitRunner,
-  cwd: string,
-  branch: string,
-  branchTree: string,
-  { gh, baseBranch, fetchMissing }: RemoteProofOptions,
-): Promise<Proof | undefined> {
-  let listed;
-  try {
-    listed = await gh.run(
-      [
-        "pr",
-        "list",
-        "--head",
-        branch,
-        "--base",
-        baseBranch,
-        "--state",
-        "merged",
-        "--json",
-        "number,headRefOid",
-        "--limit",
-        "30",
-      ],
-      cwd,
-    );
-  } catch {
-    return undefined;
-  }
-  if (listed.code !== 0) return undefined;
-
-  const tip = (await g.run(["rev-parse", "--verify", "--quiet", branch], cwd))
-    .stdout;
-  for (const pr of parsePullRequests(listed.stdout)) {
-    if (pr.headRefOid === tip) {
-      return { detail: `PR #${pr.number} merged, tip == PR head` };
-    }
-    if ((await pullRequestTree(g, cwd, pr, fetchMissing)) === branchTree) {
-      return { detail: `PR #${pr.number} merged, tip tree == PR head` };
-    }
-  }
-  return undefined;
-}
-
-/**
- * Choose the baseline a merge is proven against.
+ * Choose the baseline a merge is proven against, fully qualified: git reads a
+ * short name such as `origin/main` as a tag or local branch of that name first.
  *
  * This is load-bearing. Right after a merge the canonical checkout is usually
  * still behind `origin/<default>`, so proving against the local default ref
@@ -150,8 +103,8 @@ export async function resolveBaseline(
   cwd: string,
   defaultBranchName: string,
 ): Promise<string> {
-  const remote = `origin/${defaultBranchName}`;
-  return (await hasRef(g, cwd, `refs/remotes/${remote}`))
+  const remote = `refs/remotes/origin/${defaultBranchName}`;
+  return (await hasRef(g, cwd, remote))
     ? remote
-    : defaultBranchName;
+    : `refs/heads/${defaultBranchName}`;
 }

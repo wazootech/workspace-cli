@@ -71,7 +71,8 @@ checkable condition before the next begins.
    every merged linked worktree workspace-wide, including squash- and
    rebase-merged PRs (proven through `gh`; pass `--offline` to skip that), and
    purges directories that `git worktree remove` cannot on Windows
-   (`Filename too long`). Raw `git worktree remove <path>` plus prune also
+   (`Filename too long`). A branch that has done no work yet reports
+   `SKIP_NO_WORK` and is kept. Raw `git worktree remove <path>` plus prune also
    works. Leave the worktree clean before moving to the next task.
 7. **Reconcile state.** From the workspace root, run `wspace check` and confirm
    the touched repo is `CLEAN` or `FEATURE_CLEAN` and that no new stray or

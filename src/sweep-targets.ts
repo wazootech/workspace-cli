@@ -55,6 +55,9 @@ export async function linkedWorktrees(
     defaultBranch(g, repoPath),
     worktreeList(g, repoPath),
   ]);
+  // Git lengthens the name to `remotes/origin/main` when another ref is called
+  // `origin/main`; taken as is, the default branch would not be recognised.
+  const bare = name?.replace(/^(?:refs\/)?remotes\/origin\//, "");
   // The first entry is the main worktree, the canonical checkout itself.
-  return { defaultBranch: name, candidates: worktrees.slice(1) };
+  return { defaultBranch: bare, candidates: worktrees.slice(1) };
 }

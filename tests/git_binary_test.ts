@@ -38,6 +38,7 @@ test("isLocalRead covers the engine's local queries", () => {
     "config --get branch.main.remote",
     "worktree list --porcelain",
     "diff --quiet origin/main topic",
+    "reflog show --format=%H refs/heads/topic --",
   ]) {
     assert.deepEqual(isLocalRead(command.split(" ")), true, command);
   }
@@ -53,6 +54,7 @@ test("isLocalRead excludes the network and anything that writes", () => {
     "branch -D topic",
     "worktree remove path",
     "worktree prune",
+    "reflog expire --all",
     "config user.name someone",
     "symbolic-ref HEAD refs/heads/main",
   ]) {
