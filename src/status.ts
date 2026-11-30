@@ -1,5 +1,6 @@
 import type { GitRunner } from "./git.ts";
 import { type ManifestPaths, resolveRepositoryPath } from "./manifest-paths.ts";
+import { mapConcurrent } from "./pool.ts";
 import { repoStatus } from "./repo-status.ts";
 import { scanStrays } from "./strays.ts";
 import { ROOT_LABEL } from "./types.ts";
@@ -59,19 +60,23 @@ export async function collectStatus(
     )),
   );
 
-  for (const repository of manifest.repositories) {
-    const repoPath = resolveRepositoryPath(repository, paths);
-    if (repository.error) {
-      rows.push({
-        name: repository.name,
-        path: repoPath,
-        state: "INVALID",
-        detail: repository.error,
-      });
-      continue;
-    }
-    rows.push(await repoStatus(g, repository, repoPath));
-  }
+  rows.push(
+    ...(await mapConcurrent(
+      manifest.repositories,
+      async (repository): Promise<RepoStatus> => {
+        const repoPath = resolveRepositoryPath(repository, paths);
+        if (repository.error) {
+          return {
+            name: repository.name,
+            path: repoPath,
+            state: "INVALID",
+            detail: repository.error,
+          };
+        }
+        return await repoStatus(g, repository, repoPath);
+      },
+    )),
+  );
   return rows;
 }
 

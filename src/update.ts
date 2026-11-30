@@ -1,6 +1,7 @@
 import type { GitRunner } from "./git.ts";
 import { branchAb, fastForwardMerge, fetch } from "./git.ts";
 import { type ManifestPaths, resolveRepositoryPath } from "./manifest-paths.ts";
+import { mapConcurrent } from "./pool.ts";
 import {
   type RepositoryEntry,
   ROOT_LABEL,
@@ -169,18 +170,19 @@ export async function planUpdate(
     }
   }
 
-  for (const repository of repositories) {
-    const repoPath = resolveRepositoryPath(repository, paths);
-    if (repository.error) {
-      actions.push({
-        kind: "INVALID",
-        name: repository.name,
-        detail: repository.error,
-      });
-      continue;
-    }
-    actions.push(await planRepoUpdate(g, repository.name, repoPath, dryRun));
-  }
+  // Each repository's fetch and fast-forward stay in order; repositories run
+  // side by side, so the network round trips overlap.
+  actions.push(
+    ...(await mapConcurrent(
+      repositories,
+      async (repository): Promise<UpdateAction> => {
+        const { name, error } = repository;
+        if (error) return { kind: "INVALID", name, detail: error };
+        const repoPath = resolveRepositoryPath(repository, paths);
+        return await planRepoUpdate(g, name, repoPath, dryRun);
+      },
+    )),
+  );
   return actions;
 }
 
