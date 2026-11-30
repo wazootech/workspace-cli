@@ -165,3 +165,65 @@ failed `git status` counted as clean, git then refused the removal, and decision
 - **`--force` is passed to git**, so git itself removes a dirty tree.
 - **Consequence:** a worktree git declines to remove for another reason, such as
   one containing submodules, is now reported rather than purged.
+
+## Amendment (2026-11): a branch must have done work
+
+`sweep` deleted new worktrees and their branches
+([#179](https://github.com/wazootech/workspace-cli/issues/179)). A branch with
+no commits equals the default branch, or is contained in it once that moves on,
+so every offline tier of decision 3 accepted it. This amends decisions 3 and 5:
+the merge-proof gate now asks both whether the branch did work and whether that
+work is merged, and answers `SKIP_NO_WORK` when the first cannot be shown.
+
+- **A branch that never moved is kept.** When every entry of the branch's reflog
+  names one commit and none wrote it, the branch has done nothing, whatever it
+  was created from. No merge proof, local or remote, overrides this. A reflog git
+  cannot read keeps the branch too.
+- **A tip already in the default branch needs evidence.** Fast-forwarded and
+  merge-commit branches look like this, and so do new ones. It is removed when
+  the reflog shows that an operation on this branch wrote the tip (`commit`,
+  `cherry-pick`, `revert`, `am`, a merge commit, or a rebase that rewrote
+  commits), or when a merged PR from this branch name into the default branch had
+  exactly that head. Fast-forwards, resets and rebases that rewrite nothing are
+  not work. A PR head that only has the same tree does not count here.
+- **Commits of its own must change files.** A branch ahead of the baseline is
+  proven as before, by tree equality, an empty diff or `gh`, and then must differ
+  from the commit it forked from. Empty commits and merges of the default branch
+  otherwise match the baseline trivially.
+- **The proof reads `refs/heads/<branch>`.** The short name resolves to a tag of
+  the same name first, which let a tag on the default branch prove an unmerged
+  branch merged.
+- **`--force` is the override.** No narrower flag was added.
+
+Rejected: requiring an upstream or comparing against the ref the branch was
+created from. `git worktree add -b <name> <path> origin/main` sets an upstream by
+default, and a new branch created from a remote branch has one too. A creation
+ref that has since moved says nothing about the branch.
+
+What the evidence cannot distinguish. These are **kept** although their content
+is merged:
+
+- a branch that never moved but already carried merged commits: a review
+  checkout of a remote branch, or `git switch -c` after committing on a detached
+  HEAD;
+- a branch fast-forwarded or reset to the default branch after its own work
+  landed, which is the same as one being reused for the next task;
+- a tip the branch only pulled, such as a commit added on GitHub before a merge
+  commit, unless `gh` reports it as the PR head;
+- a fast-forward or merge-commit branch whose reflog is disabled
+  (`core.logAllRefUpdates=false`) or expired, or whose commits were written
+  without a recognised reflog subject (`GIT_REFLOG_ACTION`, `git update-ref`),
+  unless `gh` reports its tip;
+- a branch whose partly expired reflog holds only an entry that wrote nothing;
+- a squash-merged branch that then merged the default branch back in, because it
+  no longer differs from its fork point.
+
+These are **removed** although the worktree may still be wanted:
+
+- with the reflog disabled or fully expired, a new branch created from a
+  squash- or rebase-merged remote branch, which looks like the branch that did
+  that work;
+- a branch still on its own merged commit, even when its owner means to go on
+  working there; locking the worktree (`git worktree lock`) holds it;
+- a branch that has moved since creation and sits on commits someone else wrote,
+  once those are merged and proven by content or by `gh`.

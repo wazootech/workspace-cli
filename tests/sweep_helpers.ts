@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "@std/path";
-import { SystemGit } from "@/git.ts";
+import { type GitResult, type GitRunner, SystemGit } from "@/git.ts";
 
 export const g = new SystemGit();
 
@@ -53,6 +53,86 @@ export async function addWorktree(
   );
   await configure(wt);
   return wt;
+}
+
+/** Commit one new file on whatever `cwd` has checked out. */
+export async function commitFile(cwd: string, name: string): Promise<void> {
+  await writeFile(join(cwd, name), `${name}\n`);
+  await g.run(["add", "."], cwd);
+  assert((await g.run(["commit", "-m", name], cwd)).code === 0, name);
+}
+
+/** A worktree whose branch committed work and fast-forwarded it into main. */
+export async function addMergedWorktree(
+  work: string,
+  dir: string,
+  branch: string,
+): Promise<string> {
+  const wt = await addWorktree(work, dir, branch);
+  await commitFile(wt, "landed.txt");
+  assert((await g.run(["push", "origin", "HEAD:main"], wt)).code === 0);
+  return wt;
+}
+
+async function inSeed(
+  dir: string,
+  name: string,
+  commands: string[][],
+): Promise<void> {
+  const seed = join(dir, `${name}-seed`);
+  const origin = join(dir, `${name}.git`);
+  for (const args of [["pull", "--ff-only", origin, "main"], ...commands]) {
+    assert((await g.run(args, seed)).code === 0, args.join(" "));
+  }
+  assert((await g.run(["push", origin, "main"], seed)).code === 0, "push");
+}
+
+/** Someone else's commit lands on main. */
+export async function advanceMain(dir: string, name: string): Promise<void> {
+  const seed = join(dir, `${name}-seed`);
+  await writeFile(join(seed, "elsewhere.txt"), `${Math.random()}\n`);
+  await inSeed(dir, name, [
+    ["add", "."],
+    ["commit", "-m", "elsewhere"],
+  ]);
+}
+
+/** Land a pushed branch on main with a merge commit. */
+export async function mergeCommit(
+  dir: string,
+  name: string,
+  branch: string,
+): Promise<void> {
+  await inSeed(dir, name, [
+    ["fetch", join(dir, `${name}.git`), branch],
+    ["merge", "--no-ff", "-m", `merge ${branch}`, "FETCH_HEAD"],
+  ]);
+}
+
+export interface FakeGh extends GitRunner {
+  calls: string[][];
+}
+
+/** A scripted `gh`, so tests of the remote tier stay hermetic. */
+export function fakeGh(result: Partial<GitResult> | Error): FakeGh {
+  const calls: string[][] = [];
+  return {
+    calls,
+    run(args: string[]): Promise<GitResult> {
+      calls.push(args);
+      if (result instanceof Error) return Promise.reject(result);
+      return Promise.resolve({ code: 0, stdout: "[]", stderr: "", ...result });
+    },
+  };
+}
+
+/** A `gh` reporting one merged PR with the given head commit. */
+export function mergedPr(number: number, headRefOid: string): FakeGh {
+  return fakeGh({ stdout: JSON.stringify([{ number, headRefOid }]) });
+}
+
+export async function sha(dir: string, ref: string): Promise<string> {
+  return (await g.run(["rev-parse", ref], dir)).stdout;
 }
 
 /**

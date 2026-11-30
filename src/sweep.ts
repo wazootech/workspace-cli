@@ -11,18 +11,15 @@ import { removeWorktree, worktreeHold } from "./sweep-gates.ts";
 import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
 import { linkedWorktrees, sweepTargets } from "./sweep-targets.ts";
-import {
-  proveMerged,
-  type RemoteProofOptions,
-  resolveBaseline,
-} from "./sweep-proof.ts";
+import { proveMerged, resolveBaseline } from "./sweep-proof.ts";
+import type { RemoteProofOptions } from "./sweep-pr-proof.ts";
 
 export interface SweepOptions {
   dryRun?: boolean;
   /** Also delete `origin/<branch>`. Off by default: a sweep must never
    * silently delete remote refs. */
   deleteRemote?: boolean;
-  /** Override both safety gates. */
+  /** Override both safety gates, including for a branch with no work yet. */
   force?: boolean;
   /** Omit the workspace root when scoping to a sub-workspace. */
   includeRoot?: boolean;
@@ -69,15 +66,12 @@ async function sweepWorktree(
     baseBranch: defaultBranchName,
     fetchMissing: !opts.dryRun,
   };
-  const proof = await proveMerged(g, repoPath, baseline, branch, remote);
-  if (!proof && !opts.force) {
-    return {
-      kind: "SKIP_NOT_MERGED",
-      ...base,
-      detail: `no merge proof against ${baseline}`,
-    };
+  const verdict = await proveMerged(g, repoPath, baseline, branch, remote);
+  if (verdict.kind !== "MERGED" && !opts.force) {
+    return { kind: verdict.kind, ...base, detail: verdict.detail };
   }
-  const detail = proof?.detail ?? "forced (no merge proof)";
+  const detail =
+    verdict.kind === "MERGED" ? verdict.detail : `forced (${verdict.detail})`;
 
   if (opts.dryRun) {
     return { kind: "WOULD_REMOVE", ...base, detail };

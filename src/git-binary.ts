@@ -7,7 +7,7 @@ import type { ProcessResult } from "./runtime.ts";
  * that writes keep using `git` exactly as PATH finds it.
  */
 const LOCAL_READS =
-  /^(status|symbolic-ref --short|rev-parse|rev-list|show-ref|config --get|worktree list|diff --quiet)( |$)/;
+  /^(status|symbolic-ref --short|rev-parse|rev-list|show-ref|config --get|worktree list|diff --quiet|reflog show)( |$)/;
 
 export function isLocalRead(args: string[]): boolean {
   const command = args.filter((arg) => arg !== "--no-optional-locks");

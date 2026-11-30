@@ -7,7 +7,7 @@ import { pathExists } from "@/runtime.ts";
 import { runSweep, type SweepOptions } from "@/sweep.ts";
 import { makeTempDir } from "./helpers.ts";
 import {
-  addWorktree,
+  addMergedWorktree,
   g,
   makeRepoWithMain,
   pathsFor,
@@ -30,7 +30,7 @@ async function sweepAfter(
   const dir = await makeTempDir();
   try {
     const work = await makeRepoWithMain(dir, "a");
-    const wt = await addWorktree(work, dir, "feat/x");
+    const wt = await addMergedWorktree(work, dir, "feat/x");
     await arrange({ work, wt });
     const rows = await runSweep(
       options.runner ?? g,

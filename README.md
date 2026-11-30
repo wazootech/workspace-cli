@@ -129,26 +129,34 @@ in manifest order.
   — remove every linked worktree whose branch is already merged, workspace-wide,
   including the workspace root's own worktrees. Worktrees are discovered from
   `git worktree list`, so no on-disk location convention is imposed (see
-  ADR-0005). Nothing is deleted until the merge is proven: offline, by tree
-  equality, an empty diff, or ancestry, which covers rebase merges that
-  `git branch -d` refuses; and, for branches those cannot prove (squash merges
+  ADR-0005). Nothing is deleted until the branch is shown to have done work and
+  that work is shown to be merged. A branch with commits of its own is proven
+  merged offline, by tree equality or an empty diff, which covers rebase merges
+  that `git branch -d` refuses; or, when those cannot prove it (squash merges
   leave the default branch moved on), by asking `gh` whether the branch's PR was
   merged into the default branch with a head equal to the branch tip or whose
-  tree equals the branch tree. Pass `--offline` to skip the `gh` check; a
-  missing or failing `gh` leaves the offline result unchanged. Whatever cannot
-  be established keeps the worktree: one that is locked (`SKIP_LOCKED`), or
+  tree equals the branch tree. A branch whose tip is already in the default
+  branch (fast-forward or merge commit) also looks exactly like one that never
+  started, so it is removed only when its reflog shows that it wrote that
+  commit, or `gh` reports a merged PR with that head. Pass `--offline` to skip
+  the `gh` check; a missing or failing `gh` leaves the offline result unchanged.
+  Whatever cannot be established keeps the worktree. `SKIP_NO_WORK` is a branch
+  that has not moved since it was created, whose commits change no files, or
+  whose tip nothing shows it wrote: a new worktree, one reset or fast-forwarded
+  to the default branch, and, offline, a merged branch whose reflog is disabled
+  or expired. `SKIP_LOCKED` is a locked worktree, and `SKIP_UNREADABLE` one
   whose cleanliness git cannot tell, such as a broken index, a missing directory
-  or a directory it cannot open (`SKIP_UNREADABLE`). Refusals
-  (`SKIP_NOT_MERGED`, `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`,
-  `SKIP_DETACHED`, `SKIP_DEFAULT`) are reported rather than fatal, so the exit
-  code is non-zero only when a mutation actually broke; `--strict` promotes
-  refusals too. `--force` overrides the merge-proof and clean-tree gates, never
-  a lock. A directory is purged only after git began removing it and could not
-  finish; when git refuses, the row is `FAILED` and nothing is deleted. Remote
-  branches are kept unless
-  `--delete-remote` is passed. Fast-forwards are left to `wspace update`, so the
-  usual pairing is `wspace sweep && wspace update`. `--dry-run` judges up to
-  eight repositories at once; a real run takes them one at a time. See ADR-0006.
+  or a directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
+  `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_DETACHED`,
+  `SKIP_DEFAULT`) are reported rather than fatal, so the exit code is non-zero
+  only when a mutation actually broke; `--strict` promotes refusals too.
+  `--force` overrides the merge-proof and clean-tree gates, including
+  `SKIP_NO_WORK`, but never a lock. A directory is purged only after git began
+  removing it and could not finish; when git refuses, the row is `FAILED` and
+  nothing is deleted. Remote branches are kept unless `--delete-remote` is
+  passed. Fast-forwards are left to `wspace update`, so the usual pairing is
+  `wspace sweep && wspace update`. `--dry-run` judges up to eight repositories
+  at once; a real run takes them one at a time. See ADR-0006.
 - `wspace validate [--deps] [--json]` — validate the manifest without touching
   any repository. With `--deps`, also audit the release-age delay in every
   checked-out repo. A first-party JSR package is one in a scope some
