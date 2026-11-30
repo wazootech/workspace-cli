@@ -47,6 +47,37 @@ export function classifyState(input: ClassifyInput): {
   return { state: "CLEAN" };
 }
 
+/**
+ * Where a branch stands against its upstream. The inspection's status call
+ * already answers this for the ordinary checkout, a branch tracking
+ * `origin/<branch>`. Anything else (a local or renamed upstream, none at all, a
+ * missing tracking ref) is looked up step by step from the branch config, which
+ * is stricter than status: a local upstream never counts as a tracking ref.
+ */
+async function trackingState(
+  g: GitRunner,
+  repoPath: string,
+  { branch, upstream, aheadBehind }: RepoInspection,
+): Promise<
+  Pick<ClassifyInput, "upstream" | "upstreamRefExists" | "aheadBehind">
+> {
+  if (!branch) return {};
+  if (aheadBehind && upstream === `origin/${branch}`) {
+    return { upstream, upstreamRefExists: true, aheadBehind };
+  }
+  const configured = await configuredUpstream(g, repoPath, branch);
+  if (!configured) return {};
+  const ref = `refs/remotes/${configured}`;
+  if (!(await hasRef(g, repoPath, ref))) {
+    return { upstream: configured, upstreamRefExists: false };
+  }
+  return {
+    upstream: configured,
+    upstreamRefExists: true,
+    aheadBehind: await branchAb(g, repoPath, configured),
+  };
+}
+
 export async function repoStatus(
   g: GitRunner,
   repository: RepositoryEntry,
@@ -70,46 +101,32 @@ export async function repoStatus(
     };
   }
 
+  if (inspection.statusError !== undefined) {
+    return {
+      ...base,
+      defaultBranch: inspection.defaultBranch,
+      state: "ERROR",
+      detail: inspection.statusError,
+    };
+  }
+
   try {
-    const branch = inspection.branch;
-    const defaultBr = inspection.defaultBranch;
-    const dirty = inspection.dirty;
-    const upstream = branch
-      ? await configuredUpstream(g, repoPath, branch)
-      : undefined;
-    const featureBranch = branch !== undefined && branch !== defaultBr;
-
-    let ahead: number | undefined;
-    let behind: number | undefined;
-    let upstreamRefExists: boolean | undefined;
-    if (upstream && branch) {
-      upstreamRefExists = await hasRef(g, repoPath, `refs/remotes/${upstream}`);
-      if (upstreamRefExists) {
-        const ab = await branchAb(g, repoPath, upstream);
-        if (ab) {
-          ahead = ab.ahead;
-          behind = ab.behind;
-        }
-      }
-    }
-
+    const { branch, defaultBranch: defaultBr, dirty } = inspection;
+    const tracking = await trackingState(g, repoPath, inspection);
     const classified = classifyState({
       dirty,
-      featureBranch,
+      featureBranch: branch !== undefined && branch !== defaultBr,
       hasDefaultBranch: defaultBr !== undefined,
-      upstream,
-      upstreamRefExists,
-      aheadBehind:
-        ahead !== undefined ? { ahead, behind: behind ?? 0 } : undefined,
+      ...tracking,
     });
 
     return {
       ...base,
       branch,
       defaultBranch: defaultBr,
-      upstream,
-      ahead,
-      behind,
+      upstream: tracking.upstream,
+      ahead: tracking.aheadBehind?.ahead,
+      behind: tracking.aheadBehind?.behind,
       state: classified.state,
       detail: classified.detail,
     };

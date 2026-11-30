@@ -1,11 +1,7 @@
 import { join } from "@std/path";
-import type { GitRunner } from "./git.ts";
-import {
-  currentBranch,
-  defaultBranch,
-  hasDefaultBranchWorktree,
-  isDirty,
-} from "./git.ts";
+import type { AheadBehind, GitRunner } from "./git.ts";
+import { defaultBranch, hasDefaultBranchWorktree } from "./git.ts";
+import { checkoutStatus } from "./git-status.ts";
 import { pathExists } from "./runtime.ts";
 
 /**
@@ -18,7 +14,12 @@ export interface RepoInspection {
   isGit: boolean;
   branch?: string;
   defaultBranch?: string;
+  /** Upstream and distance as `git status` reported them. */
+  upstream?: string;
+  aheadBehind?: AheadBehind;
   dirty: boolean;
+  /** Set when `git status` failed, so branch and cleanliness are unknown. */
+  statusError?: string;
   defaultBranchCheckedOutInWorktree: boolean;
 }
 
@@ -58,20 +59,24 @@ export async function inspectRepo(
     };
   }
 
-  const branch = await currentBranch(g, repoPath);
-  const defaultBranchName = await defaultBranch(g, repoPath);
-  const dirty = await isDirty(g, repoPath, opts.ignoreUntracked);
+  const [status, defaultBranchName] = await Promise.all([
+    checkoutStatus(g, repoPath, opts),
+    defaultBranch(g, repoPath),
+  ]);
   const defaultBranchCheckedOutInWorktree =
     defaultBranchName !== undefined &&
-    branch !== defaultBranchName &&
+    status.branch !== defaultBranchName &&
     (await hasDefaultBranchWorktree(g, repoPath, defaultBranchName));
 
   return {
     exists: true,
     isGit: true,
-    branch,
+    branch: status.branch,
     defaultBranch: defaultBranchName,
-    dirty,
+    upstream: status.upstream,
+    aheadBehind: status.aheadBehind,
+    dirty: status.dirty,
+    statusError: status.error,
     defaultBranchCheckedOutInWorktree,
   };
 }

@@ -82,7 +82,9 @@ sub-workspaces are checked out under `repos/`. You create worktrees with plain
   declared repo is tagged as its duplicate). When the workspace root directory
   is itself a git checkout, it is reported first as `(workspace root)` and
   non-clean states fail the check. Untracked files at the root never count as
-  dirty, and `--workspace <name>` checks only the named sub-workspace.
+  dirty, and `--workspace <name>` checks only the named sub-workspace. A
+  checkout whose `git status` fails is reported as `ERROR` with git's message,
+  and `update` leaves it alone (`INVALID`).
 - `wspace init [--host <host>] [--owner <owner>] [<repo...>]` — one-time
   scaffold for an empty directory: writes a fresh `workspace.json` (schema v4)
   with optional host/owner and seeded shorthand entries, and creates the
