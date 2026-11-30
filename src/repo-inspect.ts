@@ -1,7 +1,8 @@
 import { join } from "@std/path";
 import type { AheadBehind, GitRunner } from "./git.ts";
-import { defaultBranch, hasDefaultBranchWorktree } from "./git.ts";
+import { hasDefaultBranchWorktree } from "./git.ts";
 import { checkoutStatus } from "./git-status.ts";
+import { checkoutDefaultBranch } from "./origin-head.ts";
 import { pathExists } from "./runtime.ts";
 
 /**
@@ -59,9 +60,10 @@ export async function inspectRepo(
     };
   }
 
+  const statusRead = checkoutStatus(g, repoPath, opts);
   const [status, defaultBranchName] = await Promise.all([
-    checkoutStatus(g, repoPath, opts),
-    defaultBranch(g, repoPath),
+    statusRead,
+    checkoutDefaultBranch(g, repoPath, statusRead),
   ]);
   const defaultBranchCheckedOutInWorktree =
     defaultBranchName !== undefined &&
