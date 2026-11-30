@@ -47,17 +47,17 @@ async function statusAfter(
 const corruptIndex = (work: string) =>
   writeFile(join(work, ".git", "index"), "not an index");
 
-test("an ordinary checkout is read with two git processes", async () => {
+test("an ordinary checkout is read with one git process", async () => {
   const { row, calls } = await statusAfter(async () => {});
   assert.deepEqual(row.state, "CLEAN");
   assert.deepEqual(row.upstream, "origin/main");
   assert.deepEqual(
-    calls.map((args) => args.find((arg) => !arg.startsWith("-"))).sort(),
-    ["status", "symbolic-ref"],
+    calls.map((args) => args.find((arg) => !arg.startsWith("-"))),
+    ["status"],
   );
 });
 
-test("a checkout behind its upstream still needs only two", async () => {
+test("a checkout behind its upstream still needs only one", async () => {
   const { row, calls } = await statusAfter(async (work, dir) => {
     await rebaseMerge(dir, "a", "two\n");
     await g.run(["fetch"], work);
@@ -65,7 +65,7 @@ test("a checkout behind its upstream still needs only two", async () => {
   assert.deepEqual(row.state, "DIVERGED");
   assert.deepEqual(row.detail, "0 ahead, 1 behind");
   assert.deepEqual([row.ahead, row.behind], [0, 1]);
-  assert.deepEqual(calls.length, 2);
+  assert.deepEqual(calls.length, 1);
 });
 
 test("a local upstream is not mistaken for a tracking ref", async () => {

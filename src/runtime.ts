@@ -106,6 +106,10 @@ export function cliArgs(): string[] {
   return process.argv.slice(2);
 }
 
+/** One environment variable, or undefined when it is not set. */
+export const environmentVariable = (name: string): string | undefined =>
+  process.env[name];
+
 /**
  * Set the process exit code.
  *
@@ -214,13 +218,11 @@ export async function walkDirectoryTree(
  * `exists` reports it as present. Callers that must tell "missing" from
  * "unreadable" apart should use {@link readTextFile} or `stat` directly.
  */
-export async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
+export function pathExists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
