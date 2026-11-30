@@ -8,10 +8,13 @@ export async function git(cwd: string, ...args: string[]): Promise<string> {
   return result.stdout;
 }
 
+/** A bare repository has no identity configured, and a CI runner has none. */
+const IDENTITY = ["-c", "user.name=WSC Test", "-c", "user.email=t@example.com"];
+
 /** A new commit on top of `parent`, made without touching any ref. */
 export function commitOn(cwd: string, parent: string): Promise<string> {
-  const tree = `${parent}^{tree}`;
-  return git(cwd, "commit-tree", tree, "-p", parent, "-m", "late");
+  const args = ["commit-tree", `${parent}^{tree}`, "-p", parent, "-m", "late"];
+  return git(cwd, ...IDENTITY, ...args);
 }
 
 export interface Moment {
