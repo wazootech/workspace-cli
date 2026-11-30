@@ -9,7 +9,7 @@
     "./cli": "./src/cli.ts"
   },
   "scripts": {
-    "build": "bun build --compile --outfile wspace src/cli.ts",
+    "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile wspace src/cli.ts",
     "check": "bun check --no-script",
     "check:manifests": "bun scripts/check-manifests.ts",
     "ci": "bun run fmt:check && bun run lint && bun run lint:imports && bun run check && bun run check:manifests && bun run test",

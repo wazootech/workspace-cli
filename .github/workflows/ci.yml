@@ -26,6 +26,7 @@ jobs:
       - run: bun run publish:dry
       - name: Contract lint self-test
         run: bash skills/contract-lint/lint_test.sh
-      # The compiled `wspace` binary must build and answer a command.
+      # The compiled `wspace` binary must build and pass the same smoke test the
+      # release binaries do (release-binaries.yml).
       - run: bun run build
-      - run: ./wspace --help | grep -q "wspace check"
+      - run: bun scripts/smoke-binary.ts ./wspace
