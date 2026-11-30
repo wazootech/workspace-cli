@@ -188,9 +188,9 @@ test("walkDirectoryTree matches skip against the whole path, not the basename", 
 
     // `@std/fs/walk` tested skip patterns against the full path, and so does
     // this. `/^\./` anchored to an absolute path therefore does not prune a
-    // dot-directory under the root; `src/commands/path.ts` relies on its depth
-    // rules for that. Pinning it here keeps a future "match the basename
-    // instead" cleanup from silently changing `wspace path`.
+    // dot-directory under the root, so `src/commands/path.ts` writes its
+    // patterns against the last path segment. Pinning it here keeps a future
+    // "match the basename instead" cleanup from silently changing the callers.
     const entries = await walkDirectoryTree(dir, { skip: [/^\./] });
     assert(
       entries.some((entry) => entry.name === ".hidden"),

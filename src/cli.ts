@@ -86,8 +86,8 @@ Sweep Command:
                       proving the merge. Refusals are reported, not fatal.
 
 Path Command:
-  path                Fuzzy-find a workspace directory (repo, sub-workspace).
-                        Use in command substitution: cd "$(wspace path workspace-cli)"
+  path                Fuzzy-find a workspace directory. A declared checkout named
+                        exactly <query> wins: cd "$(wspace path workspace-cli)"
 
 Sub-workspaces:
   workspaces         Lists discovered sub-workspaces with repo counts.`);
