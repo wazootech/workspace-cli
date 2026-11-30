@@ -221,13 +221,3 @@ export async function revListCount(
   const count = Number(result.stdout.trim());
   return Number.isNaN(count) ? undefined : count;
 }
-
-/** Delete a remote-tracking branch on the given remote. */
-export async function deleteRemoteBranch(
-  g: GitRunner,
-  cwd: string,
-  remote: string,
-  branch: string,
-): Promise<boolean> {
-  return (await g.run(["push", remote, "--delete", branch], cwd)).code === 0;
-}

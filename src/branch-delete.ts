@@ -1,8 +1,8 @@
 import { branchUser } from "./branch-use.ts";
 import type { GitRunner } from "./git.ts";
 
-// Deleting a local branch, only while it points at the commit the caller has
-// accounted for.
+// Deleting a branch, here and on a remote. Only a branch is ever deleted, and
+// only while it points at a commit the caller has accounted for.
 
 /** A full commit id. Git reads an all-zero one as "whatever the ref is now". */
 const COMMIT = /^(?!0+$)[0-9a-f]{40,}$/;
@@ -54,4 +54,51 @@ export async function deleteBranch(
   const deleted = await g.run(args, cwd);
   if (deleted.code !== 0) return kept(deleted.stderr || "update-ref failed");
   return await removeBranchConfig(g, cwd, branch);
+}
+
+/** What became of a remote branch. Only `DELETED` changed the remote. */
+export type RemoteDeletion =
+  | { kind: "DELETED" | "ABSENT" }
+  | { kind: "UNPROVEN"; at: string }
+  | { kind: "FAILED"; reason: string };
+
+const failed = (why: string): RemoteDeletion => ({
+  kind: "FAILED",
+  reason: why,
+});
+
+/**
+ * Delete `refs/heads/<branch>` on a remote while it points at one of the
+ * `proven` commits. The ref is spelled out because git takes a short name for a
+ * tag when there is no such branch.
+ */
+export async function deleteRemoteBranch(
+  g: GitRunner,
+  cwd: string,
+  remote: string,
+  branch: string,
+  proven: string[],
+): Promise<RemoteDeletion> {
+  const ref = `refs/heads/${branch}`;
+  // Ask where a push goes, which need not be where a fetch comes from.
+  const query = ["remote", "get-url", "--push", "--all", remote];
+  const urls = await g.run(query, cwd);
+  if (urls.code !== 0) return failed(urls.stderr);
+  const held: string[] = [];
+  for (const url of urls.stdout.split("\n")) {
+    const listed = await g.run(["ls-remote", url.trim(), ref], cwd);
+    if (listed.code !== 0) return failed(listed.stderr);
+    // ls-remote matches the tail of a name, so take only the exact ref.
+    for (const line of listed.stdout.split("\n")) {
+      const [commit, name] = line.trim().split("\t");
+      if (name === ref) held.push(commit);
+    }
+  }
+  if (held.length === 0) return { kind: "ABSENT" };
+  const other = held.find((commit) => !proven.includes(commit));
+  if (other !== undefined) return { kind: "UNPROVEN", at: other };
+  // The lease makes the remote refuse if the branch has moved since.
+  const lease = `--force-with-lease=${ref}:${held[0]}`;
+  const pushed = await g.run(["push", lease, remote, `:${ref}`], cwd);
+  return pushed.code === 0 ? { kind: "DELETED" } : failed(pushed.stderr);
 }

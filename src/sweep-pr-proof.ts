@@ -58,6 +58,13 @@ async function pullRequestTree(
   return await treeHash(g, cwd, pr.headRefOid);
 }
 
+/** The merged PR that proves a branch. */
+export interface PullRequestProof {
+  detail: string;
+  /** The commit the PR merged. */
+  head: string;
+}
+
 /**
  * Describe the merged PR into the default branch whose head is the branch tip
  * (same SHA) or, when a tree is given, whose head tree equals it. A tip that has
@@ -70,7 +77,7 @@ export async function provePullRequestMerged(
   cwd: string,
   { branch, tip, tree }: BranchTip,
   { gh, baseBranch, fetchMissing }: RemoteProofOptions,
-): Promise<string | undefined> {
+): Promise<PullRequestProof | undefined> {
   let listed;
   try {
     listed = await gh.run(
@@ -96,12 +103,14 @@ export async function provePullRequestMerged(
   if (listed.code !== 0) return undefined;
 
   for (const pr of parsePullRequests(listed.stdout)) {
-    if (pr.headRefOid === tip) {
-      return `PR #${pr.number} merged, tip == PR head`;
+    const head = pr.headRefOid;
+    if (head === tip) {
+      return { detail: `PR #${pr.number} merged, tip == PR head`, head };
     }
     if (tree === undefined) continue;
     if ((await pullRequestTree(g, cwd, pr, fetchMissing)) === tree) {
-      return `PR #${pr.number} merged, tip tree == PR head`;
+      const detail = `PR #${pr.number} merged, tip tree == PR head`;
+      return { detail, head };
     }
   }
   return undefined;

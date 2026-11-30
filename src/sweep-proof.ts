@@ -12,6 +12,8 @@ export interface Verdict {
   kind: "MERGED" | "SKIP_NOT_MERGED" | "SKIP_NO_WORK";
   /** How the merge was proven, or what could not be established. */
   detail: string;
+  /** The head of the merged PR, when GitHub proved the merge. */
+  mergedHead?: string;
 }
 
 const noWork = (detail: string): Verdict => ({ kind: "SKIP_NO_WORK", detail });
@@ -70,11 +72,14 @@ export async function proveMerged(
   const own = history.wrote.has(tip) || (!history.recorded && !contained);
 
   let proof = own ? local : undefined;
+  let mergedHead: string | undefined;
   if (proof === undefined && remote) {
     // A tip in the baseline is one of its commits: only the same SHA counts.
     const tree = contained ? undefined : await treeHash(g, cwd, tip);
     const head = { branch, tip, tree };
-    proof = await provePullRequestMerged(g, cwd, head, remote);
+    const merged = await provePullRequestMerged(g, cwd, head, remote);
+    proof = merged?.detail;
+    mergedHead = merged?.head;
   }
   if (proof === undefined) {
     if (local !== undefined) {
@@ -87,7 +92,7 @@ export async function proveMerged(
   if (!contained && !(await changesFiles(g, cwd, baseline, tip))) {
     return noWork("its commits change no files");
   }
-  return { kind: "MERGED", detail: proof };
+  return { kind: "MERGED", detail: proof, mergedHead };
 }
 
 /**
