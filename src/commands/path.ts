@@ -1,6 +1,6 @@
-import { relative } from "@std/path";
-import { walkDirectoryTree } from "@/runtime.ts";
-import type { ManifestPaths } from "@/manifest.ts";
+import { basename, join, relative } from "@std/path";
+import { pathExists, walkDirectoryTree } from "@/runtime.ts";
+import { type ManifestPaths, resolveRepositoryPath } from "@/manifest.ts";
 import type { CliOptions } from "@/shared.ts";
 import type { WorkspaceManifest } from "@/types.ts";
 
@@ -22,6 +22,10 @@ export function score(name: string, query: string): number {
   if (name.toLowerCase() === query.toLowerCase()) return 1;
   if (name.toLowerCase().includes(query.toLowerCase())) return 0;
   return -1;
+}
+
+function toResult(path: string, root: string): PathResult {
+  return { name: basename(path), path, rel: relative(root, path) };
 }
 
 /**
@@ -47,7 +51,9 @@ async function searchWorkspace(
     for (const entry of await walkDirectoryTree(paths.root, {
       maxDepth: 3,
       includeFiles: false,
-      skip: [/^\./, /node_modules/, /^\.git$/],
+      // Patterns see the whole path. Other dot directories stay listed,
+      // because repositories such as `.github` are named that way.
+      skip: [/[\\/]\.git$/, /[\\/]node_modules$/],
     })) {
       if (entry.path === paths.root) continue;
       if (!entry.isDirectory) continue;
@@ -63,11 +69,7 @@ async function searchWorkspace(
         if (depthFromDir > limit) continue;
       }
       if (score(entry.name, query) >= 0) {
-        results.push({
-          name: entry.name,
-          path: entry.path,
-          rel: relative(paths.root, entry.path),
-        });
+        results.push(toResult(entry.path, paths.root));
       }
     }
   } catch {
@@ -90,9 +92,32 @@ function sortResults(results: PathResult[], query: string): PathResult[] {
   });
 }
 
+/**
+ * The checkouts named exactly `query` that the manifest declares, in the root
+ * workspace or any sub-workspace. They come from the resolved manifest because
+ * the walk does not reach a sub-workspace's repositories. A declared path with
+ * no `.git` is not a checkout, so a missing clone or an empty placeholder
+ * never wins over another match.
+ */
+async function declaredCheckouts(
+  query: string,
+  manifest: WorkspaceManifest,
+  paths: ManifestPaths,
+): Promise<PathResult[]> {
+  const found: PathResult[] = [];
+  for (const repo of manifest.repositories) {
+    if (repo.name !== query) continue;
+    const path = resolveRepositoryPath(repo, paths);
+    if (await pathExists(join(path, ".git"))) {
+      found.push(toResult(path, paths.root));
+    }
+  }
+  return sortResults(found, query);
+}
+
 export async function run(
   opts: CliOptions,
-  _manifest: WorkspaceManifest,
+  manifest: WorkspaceManifest,
   paths: ManifestPaths,
 ): Promise<number> {
   const query = opts.positional[0];
@@ -101,15 +126,21 @@ export async function run(
     return 2;
   }
 
-  const raw = await searchWorkspace(query, paths);
-  const results = sortResults(raw, query);
+  const declared = await declaredCheckouts(query, manifest, paths);
+  const declaredPaths = new Set(declared.map((r) => r.path));
+  const others = (await searchWorkspace(query, paths)).filter(
+    (r) => !declaredPaths.has(r.path),
+  );
+  // Declared checkouts lead, so `--json`'s first row is also the plain answer.
+  const results = [...declared, ...sortResults(others, query)];
 
   if (results.length === 0) {
     console.error(`No match for "${query}"`);
     return 1;
   }
 
-  if (results.length > 1 && !opts.json) {
+  // A single declared checkout answers the query whatever else matches it.
+  if (!opts.json && declared.length !== 1 && results.length > 1) {
     // Ambiguous — print candidates on stderr, empty stdout.
     console.error(`Multiple matches for "${query}":`);
     for (const r of results.slice(0, 15)) {
@@ -121,12 +152,7 @@ export async function run(
     return 1;
   }
 
-  // Single match or --json: print to stdout.
-  const output = opts.json ? results : [results[0]];
-  if (opts.json) {
-    console.log(JSON.stringify(output, null, 2));
-  } else {
-    console.log(results[0].path);
-  }
+  // --json lists every match; plain output prints the one answer.
+  console.log(opts.json ? JSON.stringify(results, null, 2) : results[0].path);
   return 0;
 }

@@ -108,6 +108,18 @@ in manifest order.
   cloned; run `wspace install <name>` afterwards.
 - `wspace remove <repo>` — delete the entry whose effective name matches.
   Surgical edit; local checkouts are never deleted.
+- `wspace path <query> [--json]` — print one directory's absolute path, for
+  `cd "$(wspace path workspace-cli)"`. When exactly one checkout that the
+  manifest declares, as a repository or a sub-workspace (at any depth), is named
+  exactly `<query>`, it wins over every other match, such as a worktree folder of
+  the same name. A checkout is a directory with a `.git` entry. Otherwise
+  `<query>` is matched, ignoring case, against any part of the directory names up
+  to two levels below the workspace root (`.git` and `node_modules` are not
+  searched), and it must match only one. Several matches, including two declared
+  checkouts with that name in different sub-workspaces, list the candidates on
+  stderr and exit `1`, as does no match. `--json` never narrows the answer: it
+  lists every match, declared checkouts named `<query>` first, and exits `0` if
+  there is at least one.
 - `wspace update` — fetch remotes and fast-forward only clean default branches,
   including the workspace root's own checkout when it is a git repository.
   Untracked workspace content (`repos/`, `worktrees/`) does not mark the root
