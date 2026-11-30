@@ -1,5 +1,5 @@
 import type { GitRunner } from "./git.ts";
-import { diffQuiet, hasRef, revListCount, treeHash } from "./git.ts";
+import { hasRef, revListCount, treeHash } from "./git.ts";
 import {
   provePullRequestMerged,
   type RemoteProofOptions,
@@ -15,9 +15,14 @@ export interface Verdict {
 
 const noWork = (detail: string): Verdict => ({ kind: "SKIP_NO_WORK", detail });
 
+/** A baseline ref as people write it, for the detail column. */
+const shortName = (ref: string) =>
+  ref.replace(/^refs\/(?:remotes|heads)\//, "");
+
 /**
  * How local refs show that the baseline holds the branch: its tip is already
  * there (fast-forward or merge commit), or the content is (a rebase merge).
+ * Content is compared by tree, which no diff setting or driver can hide.
  */
 async function localProof(
   g: GitRunner,
@@ -26,14 +31,11 @@ async function localProof(
   ref: string,
   contained: boolean,
 ): Promise<string | undefined> {
-  if (contained) return `contained in ${baseline}`;
+  if (contained) return `contained in ${shortName(baseline)}`;
   const baselineTree = await treeHash(g, cwd, baseline);
   const branchTree = await treeHash(g, cwd, ref);
   if (baselineTree !== undefined && baselineTree === branchTree) {
     return `trees identical (${baselineTree.slice(0, 7)})`;
-  }
-  if (await diffQuiet(g, cwd, baseline, ref)) {
-    return `no diff against ${baseline}`;
   }
   return undefined;
 }
@@ -78,7 +80,7 @@ export async function proveMerged(
     if (local !== undefined) {
       return noWork(`${local}, but nothing shows this branch made its tip`);
     }
-    const detail = `no merge proof against ${baseline}`;
+    const detail = `no merge proof against ${shortName(baseline)}`;
     return { kind: "SKIP_NOT_MERGED", detail };
   }
   // Empty commits, or a merge of the default branch, match it trivially.
@@ -89,7 +91,8 @@ export async function proveMerged(
 }
 
 /**
- * Choose the baseline a merge is proven against.
+ * Choose the baseline a merge is proven against, fully qualified: git reads a
+ * short name such as `origin/main` as a tag or local branch of that name first.
  *
  * This is load-bearing. Right after a merge the canonical checkout is usually
  * still behind `origin/<default>`, so proving against the local default ref
@@ -100,8 +103,8 @@ export async function resolveBaseline(
   cwd: string,
   defaultBranchName: string,
 ): Promise<string> {
-  const remote = `origin/${defaultBranchName}`;
-  return (await hasRef(g, cwd, `refs/remotes/${remote}`))
+  const remote = `refs/remotes/origin/${defaultBranchName}`;
+  return (await hasRef(g, cwd, remote))
     ? remote
-    : defaultBranchName;
+    : `refs/heads/${defaultBranchName}`;
 }

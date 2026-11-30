@@ -22,7 +22,7 @@ import {
 
 /**
  * A pushed feature branch whose PR was squash-merged: main gained an unrelated
- * commit too, so tree equality, an empty diff, and ancestry all fail offline.
+ * commit too, so tree equality and ancestry both fail offline.
  */
 async function squashMergedBranch(dir: string, branch: string) {
   const work = await makeRepoWithMain(dir, "a");

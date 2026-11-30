@@ -131,8 +131,8 @@ in manifest order.
   `git worktree list`, so no on-disk location convention is imposed (see
   ADR-0005). Nothing is deleted until the branch is shown to have done work and
   that work is shown to be merged. Offline, the merge shows as a tip already in
-  the default branch (fast-forward or merge commit), tree equality or an empty
-  diff, which covers rebase merges that `git branch -d` refuses. A new branch
+  the default branch (fast-forward or merge commit) or as tree equality, which
+  covers rebase merges that `git branch -d` refuses. A new branch
   passes those too, so the reflog must also show that the branch wrote its tip
   (with the reflog disabled or expired, commits beyond the default branch count
   instead). Whatever that cannot prove (squash merges leave the default branch
