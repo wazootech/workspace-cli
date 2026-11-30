@@ -18,14 +18,6 @@ export class SystemGit implements GitRunner {
   }
 }
 
-export async function currentBranch(
-  g: GitRunner,
-  cwd: string,
-): Promise<string | undefined> {
-  const result = await g.run(["branch", "--show-current"], cwd);
-  return result.code === 0 && result.stdout ? result.stdout : undefined;
-}
-
 export async function defaultBranch(
   g: GitRunner,
   cwd: string,

@@ -35,16 +35,15 @@ async function planRepoUpdate(
     };
   }
 
-  const branch = inspection.branch;
-  const defaultBranchName = inspection.defaultBranch;
-  const dirty = inspection.dirty;
+  // A checkout git cannot read is never fetched or fast-forwarded.
+  if (inspection.statusError !== undefined) {
+    return { kind: "INVALID", name, detail: inspection.statusError };
+  }
+
+  const { branch, defaultBranch: defaultBranchName, dirty } = inspection;
 
   if (dirty) {
-    return {
-      kind: "SKIP_DIRTY",
-      name,
-      detail: "uncommitted changes",
-    };
+    return { kind: "SKIP_DIRTY", name, detail: "uncommitted changes" };
   }
   if (branch && branch !== defaultBranchName) {
     return {
