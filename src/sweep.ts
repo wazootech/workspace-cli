@@ -75,7 +75,7 @@ async function sweepWorktree(
     return { kind: "WOULD_REMOVE", ...base, detail };
   }
 
-  const doomed = { entry, branch, detail };
+  const doomed = { entry, branch, detail, mergedHead: verdict.mergedHead };
   const outcome = await deleteJudged(g, repoPath, doomed, opts);
   // `kind` first, as in every other row: it is the table's column order.
   return { kind: outcome.kind, ...base, detail: outcome.detail };
