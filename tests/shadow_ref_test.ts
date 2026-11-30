@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "@std/path";
-import { branchAb, defaultBranch, type GitRunner } from "@/git.ts";
+import { defaultBranch, type GitRunner } from "@/git.ts";
 import { repoStatus } from "@/status.ts";
 import { runUpdate } from "@/update.ts";
 import { makeTempDir } from "./helpers.ts";
@@ -41,8 +41,6 @@ async function shadow(work: string, kind: "branch" | "tag"): Promise<void> {
 
 const unsetOriginHead = (work: string) =>
   git(work, "remote", "set-head", "origin", "-d");
-
-const remoteMain = "refs/remotes/origin/main";
 
 for (const kind of ["branch", "tag"] as const) {
   for (const originHead of ["set", "unset"]) {
@@ -108,18 +106,22 @@ test("a default branch whose own name starts that way is kept", () =>
 test("a distance status does not give is counted from the full ref", () =>
   inClone(async (work, dir) => {
     await shadow(work, "branch");
+    // Two commits on the remote, so the shadowing branch's one stands out.
+    await advanceMain(dir, "a");
     await advanceMain(dir, "a");
     await git(work, "fetch");
+    // Fails the second `status`, the one asked only for the distance.
     const silent: GitRunner = {
       run: (args, cwd) =>
         args[0] === "status"
           ? Promise.resolve({ code: 1, stdout: "", stderr: "" })
           : g.run(args, cwd),
     };
-    assert.deepEqual(await branchAb(silent, work, remoteMain), {
-      ahead: 0,
-      behind: 1,
-    });
+    const row = await repoStatus(silent, manifest.repositories[0], work);
+    assert.deepEqual(
+      [row.state, row.detail],
+      ["DIVERGED", "0 ahead, 2 behind"],
+    );
   }));
 
 /** `main` configured to track another remote, one commit past `origin/main`. */
