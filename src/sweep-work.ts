@@ -61,9 +61,9 @@ export async function changesFiles(
   g: GitRunner,
   cwd: string,
   baseline: string,
-  ref: string,
+  tip: string,
 ): Promise<boolean> {
-  const range = `${baseline}...${ref}`;
+  const range = `${baseline}...${tip}`;
   const result = await g.run(
     ["diff", "--quiet", "--ignore-submodules=none", range, "--"],
     cwd,

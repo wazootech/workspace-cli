@@ -1,13 +1,8 @@
-import type { GitRunner } from "./git.ts";
-import {
-  deleteBranch,
-  deleteRemoteBranch,
-  fetch,
-  type WorktreeEntry,
-} from "./git.ts";
+import { fetch, type GitRunner, type WorktreeEntry } from "./git.ts";
 import type { ManifestPaths } from "./manifest-paths.ts";
 import { mapConcurrent, REPOSITORY_CONCURRENCY } from "./pool.ts";
-import { removeWorktree, worktreeHold } from "./sweep-gates.ts";
+import { deleteJudged } from "./sweep-delete.ts";
+import { worktreeHold } from "./sweep-gates.ts";
 import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
 import { linkedWorktrees, sweepTargets } from "./sweep-targets.ts";
@@ -66,7 +61,10 @@ async function sweepWorktree(
     baseBranch: defaultBranchName,
     fetchMissing: !opts.dryRun,
   };
-  const verdict = await proveMerged(g, repoPath, baseline, branch, remote);
+  // The listed commit is what gets judged, and all that may be deleted, with
+  // or without --force.
+  const judged = { branch, tip: entry.head };
+  const verdict = await proveMerged(g, repoPath, baseline, judged, remote);
   if (verdict.kind !== "MERGED" && !opts.force) {
     return { kind: verdict.kind, ...base, detail: verdict.detail };
   }
@@ -77,30 +75,10 @@ async function sweepWorktree(
     return { kind: "WOULD_REMOVE", ...base, detail };
   }
 
-  const removalError = await removeWorktree(g, repoPath, entry, opts.force);
-  if (removalError !== undefined) {
-    return { kind: "FAILED", ...base, detail: removalError };
-  }
-
-  if (!(await deleteBranch(g, repoPath, branch))) {
-    return {
-      kind: "FAILED",
-      ...base,
-      detail: "worktree removed but branch delete failed",
-    };
-  }
-
-  if (!opts.deleteRemote) {
-    return { kind: "SKIPPED_REMOTE", ...base, detail };
-  }
-  if (await deleteRemoteBranch(g, repoPath, "origin", branch)) {
-    return { kind: "REMOVED", ...base, detail };
-  }
-  return {
-    kind: "FAILED",
-    ...base,
-    detail: "local cleanup done but origin/<branch> delete failed",
-  };
+  const doomed = { entry, branch, detail };
+  const outcome = await deleteJudged(g, repoPath, doomed, opts);
+  // `kind` first, as in every other row: it is the table's column order.
+  return { kind: outcome.kind, ...base, detail: outcome.detail };
 }
 
 /**

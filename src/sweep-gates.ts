@@ -68,6 +68,27 @@ export async function worktreeHold(
 }
 
 /**
+ * Why a worktree is no longer the one that was judged, if it is not. Read again
+ * just before removal: a commit made meanwhile would go with the branch, or with
+ * the directory when the worktree has detached.
+ */
+export async function changedSinceListed(
+  g: GitRunner,
+  repoPath: string,
+  entry: WorktreeEntry,
+): Promise<string | undefined> {
+  const listed = await worktreeList(g, repoPath);
+  const now = listed.find((other) => other.path === entry.path);
+  if (!now) return "cannot read the worktree again";
+  if (now.branch !== entry.branch) {
+    return `the worktree no longer has ${entry.branch} checked out`;
+  }
+  if (now.head === entry.head) return undefined;
+  const [from, to] = [entry.head, now.head].map((head) => head.slice(0, 7));
+  return `the branch moved from ${from} to ${to} during the sweep`;
+}
+
+/**
  * Remove a worktree, returning why when it could not be removed.
  *
  * Git drops a worktree's registration only once it has started deleting it. So a
