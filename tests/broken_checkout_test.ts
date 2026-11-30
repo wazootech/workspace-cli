@@ -178,9 +178,11 @@ test("a broken pointer file still reports git's own message", () =>
   inNest(async ({ work, paths }) => {
     await rm(join(work, ".git"), { recursive: true });
     await writeFile(join(work, ".git"), "gitdir: ../nowhere\n");
+    // The wording varies between git versions, so ask this one.
+    const own = await g.run(["status"], work);
+    assert.match(own.stderr, /^fatal: /);
     const [row] = await collectStatus(g, manifest, paths, only);
-    assert.equal(row.state, "ERROR");
-    assert.match(row.detail ?? "", /^fatal: not a git repository/);
+    assert.deepEqual([row.state, row.detail], ["ERROR", own.stderr]);
     assert.deepEqual(await runSweep(g, manifest, paths, only), [
       { kind: "SKIP_NO_DEFAULT", name: "a", detail: "no origin/HEAD" },
     ]);
