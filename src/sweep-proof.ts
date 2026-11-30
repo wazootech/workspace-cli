@@ -1,6 +1,7 @@
 import type { GitRunner } from "./git.ts";
 import { hasRef, revListCount, treeHash } from "./git.ts";
 import {
+  type BranchTip,
   provePullRequestMerged,
   type RemoteProofOptions,
 } from "./sweep-pr-proof.ts";
@@ -28,12 +29,12 @@ async function localProof(
   g: GitRunner,
   cwd: string,
   baseline: string,
-  ref: string,
+  tip: string,
   contained: boolean,
 ): Promise<string | undefined> {
   if (contained) return `contained in ${shortName(baseline)}`;
   const baselineTree = await treeHash(g, cwd, baseline);
-  const branchTree = await treeHash(g, cwd, ref);
+  const branchTree = await treeHash(g, cwd, tip);
   if (baselineTree !== undefined && baselineTree === branchTree) {
     return `trees identical (${baselineTree.slice(0, 7)})`;
   }
@@ -42,6 +43,8 @@ async function localProof(
 
 /**
  * Prove that `branch` did work and that `baseline` holds it (see ADR-0006).
+ * Only the commit `tip` is judged, so the verdict stays true of that commit
+ * however the branch moves meanwhile.
  *
  * Merged is not enough: a new branch is contained in the default branch exactly
  * as a fast-forwarded one is. A local proof counts only when the reflog shows
@@ -54,25 +57,22 @@ export async function proveMerged(
   g: GitRunner,
   cwd: string,
   baseline: string,
-  branch: string,
+  { branch, tip }: Pick<BranchTip, "branch" | "tip">,
   remote?: RemoteProofOptions,
 ): Promise<Verdict> {
-  // Fully qualified, so that a tag of the same name is never judged instead.
-  const ref = `refs/heads/${branch}`;
-  const history = await branchHistory(g, cwd, ref);
+  // Fully qualified, so that a tag of the same name is never read instead.
+  const history = await branchHistory(g, cwd, `refs/heads/${branch}`);
   if (!history) return noWork("cannot read the branch's reflog");
   if (history.unused) return noWork("not moved since the branch was created");
 
-  const found = await g.run(["rev-parse", "--verify", "--quiet", ref], cwd);
-  const tip = found.stdout;
-  const contained = (await revListCount(g, cwd, `${baseline}..${ref}`)) === 0;
-  const local = await localProof(g, cwd, baseline, ref, contained);
+  const contained = (await revListCount(g, cwd, `${baseline}..${tip}`)) === 0;
+  const local = await localProof(g, cwd, baseline, tip, contained);
   const own = history.wrote.has(tip) || (!history.recorded && !contained);
 
   let proof = own ? local : undefined;
   if (proof === undefined && remote) {
     // A tip in the baseline is one of its commits: only the same SHA counts.
-    const tree = contained ? undefined : await treeHash(g, cwd, ref);
+    const tree = contained ? undefined : await treeHash(g, cwd, tip);
     const head = { branch, tip, tree };
     proof = await provePullRequestMerged(g, cwd, head, remote);
   }
@@ -84,7 +84,7 @@ export async function proveMerged(
     return { kind: "SKIP_NOT_MERGED", detail };
   }
   // Empty commits, or a merge of the default branch, match it trivially.
-  if (!contained && !(await changesFiles(g, cwd, baseline, ref))) {
+  if (!contained && !(await changesFiles(g, cwd, baseline, tip))) {
     return noWork("its commits change no files");
   }
   return { kind: "MERGED", detail: proof };

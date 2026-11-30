@@ -151,15 +151,19 @@ in manifest order.
   cleanliness git cannot tell, such as a broken index, a missing directory or a
   directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
   `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_DETACHED`,
-  `SKIP_DEFAULT`) are reported rather than fatal, so the exit code is non-zero
-  only when a mutation actually broke; `--strict` promotes refusals too.
-  `--force` overrides the merge-proof and clean-tree gates, including
+  `SKIP_DEFAULT`, `SKIP_MOVED`) are reported rather than fatal, so the exit code
+  is non-zero only when a mutation actually broke; `--strict` promotes refusals
+  too. `--force` overrides the merge-proof and clean-tree gates, including
   `SKIP_NO_WORK`, but never a lock. A directory is purged only after git began
   removing it and could not finish; when git refuses, the row is `FAILED` and
-  nothing is deleted. Remote branches are kept unless `--delete-remote` is
-  passed. Fast-forwards are left to `wspace update`, so the usual pairing is
-  `wspace sweep && wspace update`. `--dry-run` judges up to eight repositories
-  at once; a real run takes them one at a time. See ADR-0006.
+  nothing is deleted. Locally, a sweep deletes only the commit it judged, with or
+  without `--force`: a worktree that gained a commit or switched branch meanwhile
+  is `SKIP_MOVED`, and a branch is kept (`FAILED`) if it moved after its worktree
+  was removed, or is checked out, being rebased or being bisected elsewhere.
+  Remote branches are kept unless `--delete-remote` is passed. Fast-forwards are
+  left to `wspace update`, so the usual pairing is
+  `wspace sweep && wspace update`. `--dry-run` judges up to eight repositories at
+  once; a real run takes them one at a time. See ADR-0006.
 - `wspace validate [--deps] [--json]` — validate the manifest without touching
   any repository. With `--deps`, also audit the release-age delay in every
   checked-out repo. A first-party JSR package is one in a scope some

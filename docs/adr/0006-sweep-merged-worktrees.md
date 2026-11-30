@@ -251,3 +251,34 @@ These are **removed** although the worktree may still be wanted:
   the same name, whoever wrote the commits;
 - a new branch that reuses the name of a merged PR, was fast-forwarded and sits
   exactly on that PR's head.
+
+## Amendment (2026-11): only the judged commit is deleted
+
+`sweep` could delete commits no proof had covered: one made between the proof and
+the removal went with `git branch -D`
+([#205](https://github.com/wazootech/workspace-cli/issues/205)). This amends
+decision 9.
+
+- **One commit is judged.** It is the head `git worktree list` reported for the
+  worktree. The proof reads that commit, and the local deletion is held to it.
+- **`--force` is held to the same commit.** It overrides the merge-proof and
+  clean-tree gates for what the sweep saw. It does not extend to commits that
+  arrive afterwards.
+- **A worktree that changed is kept.** It is listed again just before removal. A
+  moved branch, another branch or a detached `HEAD` is `SKIP_MOVED`.
+- **The local branch is compared and deleted in one step**, with
+  `git update-ref --no-deref -d refs/heads/<branch> <commit>` in place of
+  `branch -D`. An all-zero id, which git reads as "any value", deletes nothing.
+- **What `branch -D` also did is repeated.** A branch checked out in a worktree,
+  or named by an unfinished rebase or bisect, is kept, as is one whose use cannot
+  be established. `branch.<name>.*` configuration is removed.
+- **A branch kept after its worktree was removed is `FAILED`**, and the remote
+  branch is then left alone.
+
+Rejected: keeping `git branch -D` after reading the tip again, which cannot
+compare and delete in one step.
+
+Two narrow windows remain. A commit made on a detached `HEAD` between the second
+listing and `git worktree remove` leaves with the directory. A branch checked out
+elsewhere between the in-use check and the delete is not noticed, as the check
+inside `git branch -D` is not atomic either.

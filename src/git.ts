@@ -222,16 +222,6 @@ export async function revListCount(
   return Number.isNaN(count) ? undefined : count;
 }
 
-/** Delete a local branch. `force` uses -D so rewritten merges are removable. */
-export async function deleteBranch(
-  g: GitRunner,
-  cwd: string,
-  branch: string,
-  force = true,
-): Promise<boolean> {
-  return (await g.run(["branch", force ? "-D" : "-d", branch], cwd)).code === 0;
-}
-
 /** Delete a remote-tracking branch on the given remote. */
 export async function deleteRemoteBranch(
   g: GitRunner,

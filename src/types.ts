@@ -43,6 +43,7 @@ export type SweepAction =
         | "SKIP_DETACHED"
         | "SKIP_DEFAULT"
         | "SKIP_NO_DEFAULT"
+        | "SKIP_MOVED"
         | "FAILED"
         | "SKIPPED_REMOTE";
       name: string;
