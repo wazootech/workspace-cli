@@ -74,6 +74,9 @@ sub-workspaces are checked out under `repos/`. You create worktrees with plain
 
 ## Commands
 
+`check` and `update` work on up to eight repositories at a time and report them
+in manifest order.
+
 - `wspace check` — read-only baseline check. Reports `CLEAN`, `DIRTY`,
   `FEATURE_CLEAN`, `DIVERGED`, `UNKNOWN`, `MISSING`, and `UNMANAGED` states.
   `UNMANAGED` rows are strays: non-git directories, files, and unmanaged
