@@ -154,6 +154,15 @@ const noWork: Record<string, Arrange> = {
     // GitHub would vouch for this tip: it is the merged PR's head.
     return { gh: mergedPr(7, await sha(wt, "HEAD")) };
   },
+  "was reset onto someone else's squash-merged commits": async (repo) => {
+    const seed = await pushTopic(repo);
+    await git(seed, "merge", "--squash", "topic");
+    await git(seed, "commit", "-m", "squash");
+    await git(seed, "push", join(repo.dir, "a.git"), "main");
+    const wt = await repo.add();
+    await git(wt, "fetch", "origin");
+    await git(wt, "reset", "--hard", "origin/topic");
+  },
   "reuses the name of a merged PR and has not moved": async ({ add }) => {
     const wt = await add();
     return { gh: mergedPr(7, await sha(wt, "HEAD")) };

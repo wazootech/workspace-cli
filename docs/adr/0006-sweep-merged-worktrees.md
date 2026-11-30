@@ -179,17 +179,25 @@ work is merged, and answers `SKIP_NO_WORK` when the first cannot be shown.
   names one commit and none wrote it, the branch has done nothing, whatever it
   was created from. No merge proof, local or remote, overrides this. A reflog git
   cannot read keeps the branch too.
-- **A tip already in the default branch needs evidence.** Fast-forwarded and
-  merge-commit branches look like this, and so do new ones. It is removed when
-  the reflog shows that an operation on this branch wrote the tip (`commit`,
-  `cherry-pick`, `revert`, `am`, a merge commit, or a rebase that rewrote
-  commits), or when a merged PR from this branch name into the default branch had
-  exactly that head. Fast-forwards, resets and rebases that rewrite nothing are
-  not work. A PR head that only has the same tree does not count here.
-- **Commits of its own must change files.** A branch ahead of the baseline is
-  proven as before, by tree equality, an empty diff or `gh`, and then must differ
-  from the commit it forked from. Empty commits and merges of the default branch
-  otherwise match the baseline trivially.
+- **A local proof counts only for a tip the branch wrote.** Local refs show a
+  merge when the tip is already in the default branch (fast-forward or merge
+  commit), or by tree equality or an empty diff. A new branch passes the same
+  checks, so the reflog must also show that an operation on this branch wrote the
+  tip: `commit`, `cherry-pick`, `revert`, `am`, a merge commit, or a rebase that
+  rewrote commits. Fast-forwards, resets and rebases that rewrite nothing are not
+  work.
+- **Otherwise `gh` must vouch.** A merged PR from this branch name into the
+  default branch must have the tip as its head or, for a branch ahead of the
+  default branch, a head with the same tree. For a tip already in the default
+  branch only the same head counts, because its tree is just a default-branch
+  tree.
+- **Without a reflog, commits of its own still count.** With the reflog disabled
+  or fully expired, a branch ahead of the default branch can still be proven
+  locally, as before. A tip already in the default branch then needs `gh`.
+- **Commits of its own must change files.** A branch ahead of the baseline must
+  also differ from the commit it forked from, however it was proven. Empty
+  commits and merges of the default branch otherwise match the baseline
+  trivially.
 - **The proof reads `refs/heads/<branch>`.** The short name resolves to a tag of
   the same name first, which let a tag on the default branch prove an unmerged
   branch merged.
@@ -208,22 +216,26 @@ is merged:
   HEAD;
 - a branch fast-forwarded or reset to the default branch after its own work
   landed, which is the same as one being reused for the next task;
-- a tip the branch only pulled, such as a commit added on GitHub before a merge
-  commit, unless `gh` reports it as the PR head;
+- a tip the branch only pulled or reset to, such as a commit added on GitHub
+  before the merge, unless `gh` reports a merged PR for it;
 - a fast-forward or merge-commit branch whose reflog is disabled
-  (`core.logAllRefUpdates=false`) or expired, or whose commits were written
-  without a recognised reflog subject (`GIT_REFLOG_ACTION`, `git update-ref`),
-  unless `gh` reports its tip;
-- a branch whose partly expired reflog holds only an entry that wrote nothing;
+  (`core.logAllRefUpdates=false`) or expired, unless `gh` reports its tip;
+- a branch whose commits were written without a recognised reflog subject
+  (`GIT_REFLOG_ACTION`, `git update-ref`), unless `gh` reports a merged PR;
+- a branch whose partly expired reflog holds only entries for one commit that
+  wrote nothing;
 - a squash-merged branch that then merged the default branch back in, because it
   no longer differs from its fork point.
 
 These are **removed** although the worktree may still be wanted:
 
-- with the reflog disabled or fully expired, a new branch created from a
-  squash- or rebase-merged remote branch, which looks like the branch that did
-  that work;
+- with the reflog disabled or fully expired, a new branch created from or reset
+  onto a squash- or rebase-merged remote branch, which looks like the branch that
+  did that work;
 - a branch still on its own merged commit, even when its owner means to go on
-  working there; locking the worktree (`git worktree lock`) holds it;
-- a branch that has moved since creation and sits on commits someone else wrote,
-  once those are merged and proven by content or by `gh`.
+  working there, including one reset back to an earlier commit of its own;
+  locking the worktree (`git worktree lock`) holds it;
+- a branch that has moved since creation and that `gh` matches to a merged PR of
+  the same name, whoever wrote the commits;
+- a new branch that reuses the name of a merged PR, was fast-forwarded and sits
+  exactly on that PR's head.

@@ -130,23 +130,23 @@ in manifest order.
   including the workspace root's own worktrees. Worktrees are discovered from
   `git worktree list`, so no on-disk location convention is imposed (see
   ADR-0005). Nothing is deleted until the branch is shown to have done work and
-  that work is shown to be merged. A branch with commits of its own is proven
-  merged offline, by tree equality or an empty diff, which covers rebase merges
-  that `git branch -d` refuses; or, when those cannot prove it (squash merges
-  leave the default branch moved on), by asking `gh` whether the branch's PR was
-  merged into the default branch with a head equal to the branch tip or whose
-  tree equals the branch tree. A branch whose tip is already in the default
-  branch (fast-forward or merge commit) also looks exactly like one that never
-  started, so it is removed only when its reflog shows that it wrote that
-  commit, or `gh` reports a merged PR with that head. Pass `--offline` to skip
-  the `gh` check; a missing or failing `gh` leaves the offline result unchanged.
-  Whatever cannot be established keeps the worktree. `SKIP_NO_WORK` is a branch
-  that has not moved since it was created, whose commits change no files, or
-  whose tip nothing shows it wrote: a new worktree, one reset or fast-forwarded
-  to the default branch, and, offline, a merged branch whose reflog is disabled
-  or expired. `SKIP_LOCKED` is a locked worktree, and `SKIP_UNREADABLE` one
-  whose cleanliness git cannot tell, such as a broken index, a missing directory
-  or a directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
+  that work is shown to be merged. Offline, the merge shows as a tip already in
+  the default branch (fast-forward or merge commit), tree equality or an empty
+  diff, which covers rebase merges that `git branch -d` refuses. A new branch
+  passes those too, so the reflog must also show that the branch wrote its tip
+  (with the reflog disabled or expired, commits beyond the default branch count
+  instead). Whatever that cannot prove (squash merges leave the default branch
+  moved on) is put to `gh`: was a PR from this branch merged into the default
+  branch with a head equal to the branch tip or, for a branch ahead of it, with
+  the same tree? Pass `--offline` to skip the `gh` check; a missing or failing
+  `gh` leaves the offline result unchanged. Whatever cannot be established keeps
+  the worktree. `SKIP_NO_WORK` is a branch that has not moved since it was
+  created, whose commits change no files, or whose tip nothing shows it wrote: a
+  new worktree, one reset or fast-forwarded to the default branch, and, offline,
+  a fast-forward or merge-commit branch whose reflog is disabled or expired.
+  `SKIP_LOCKED` is a locked worktree, and `SKIP_UNREADABLE` one whose
+  cleanliness git cannot tell, such as a broken index, a missing directory or a
+  directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
   `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_DETACHED`,
   `SKIP_DEFAULT`) are reported rather than fatal, so the exit code is non-zero
   only when a mutation actually broke; `--strict` promotes refusals too.

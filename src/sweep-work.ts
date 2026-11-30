@@ -4,8 +4,10 @@ import type { GitRunner } from "./git.ts";
 // branch that was never committed to is in the default branch exactly as a
 // fast-forwarded one is.
 
-/** What a branch's reflog records. Both are empty with reflogs off or expired. */
+/** What a branch's reflog says it has done. */
 export interface BranchHistory {
+  /** The reflog has entries. False when it is disabled or fully expired. */
+  recorded: boolean;
   /** Every entry names the same commit and none wrote it. */
   unused: boolean;
   /** Commits that an operation on this branch wrote. */
@@ -46,7 +48,8 @@ export async function branchHistory(
     if (rebased || written) wrote.add(commit);
     seen.add(commit);
   }
-  return { unused: seen.size === 1 && wrote.size === 0, wrote };
+  const unused = seen.size === 1 && wrote.size === 0;
+  return { recorded: seen.size > 0, unused, wrote };
 }
 
 /**
