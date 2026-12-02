@@ -12,5 +12,7 @@ Thumbs.db
 # Dependencies
 node_modules/
 
-# jsr publish regenerates a Deno lockfile and refuses a dirty tree
-deno.lock
+
+# The npm package build
+/dist/
+*.tgz

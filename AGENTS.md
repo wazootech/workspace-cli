@@ -16,14 +16,14 @@ does not manage their location or lifecycle.
 ## Conventions
 
 - Bun toolchain, TypeScript, strict mode ("Node-compatible code, Bun tooling").
-  `jsr.json` describes the published JSR package, `package.json` is the Bun
-  manifest, and `scripts/check-manifests.ts` keeps the two in sync (it is the
-  canonical copy other wazootech repos take unchanged; `@std`
-  packages are the default dependency, aliased as `npm:@jsr/...` in
-  `package.json`). The sole module that touches the host runtime is the runtime
+  `package.json` describes both the Bun toolchain and the npm package,
+  `@wazootech/workspace`, which `tsdown` builds into `dist/` (see ADR-0008).
+  `@std` packages are the default dependency, aliased as `npm:@jsr/...`. They
+  are `devDependencies` because the build bundles them: npm users can't install
+  from JSR. List a newly bundled package in `THIRD_PARTY_NOTICES.md`. The sole
+  module that touches the host runtime is the runtime
   edge, `src/runtime.ts`, which uses `node:` builtins so the engine runs on
-  Bun, Node and Deno (through JSR's npm-compatibility layer and the published
-  package; see ADR-0007). It is the only module allowed to import `node:*`.
+  Bun, Node and Deno (see ADR-0007). It is the only module allowed to import `node:*`.
   `src/` must not import `@std/fs` either: that package is Deno-only (`exists`
   and `walk` call the `Deno` global and throw under Node and Bun), which is why
   existence checks and tree walks go through the runtime edge's `pathExists` and
@@ -63,17 +63,17 @@ Family-wide rules live in the
 this repo's specifics:
 
 - **Before pushing**, run `bun run ci` (`bun fmt --check`, Oxlint,
-  `lint:imports`, `bun check`, `check:manifests`, tests); CI runs the same task
-  plus `bunx jsr publish --dry-run` and a `bun build --compile` smoke test.
+  `lint:imports`, `bun check`, tests); CI runs the same task plus a
+  `bun build --compile` smoke test and `bun run check:package` on Linux and
+  Windows.
 - `no-explicit-any` is enforced by Oxlint (`--deny-warnings`,
   `.oxlintrc.json`) with no suppressions; `tsconfig.json` sets `strict` and
   CI installs with `--frozen-lockfile`.
 - CI uses `oven-sh/setup-bun` with `bun-version: "1.x"` (Bun is the one
   deliberately unpinned toolchain); third-party actions are pinned to full
-  commit SHAs with a version comment. The `jsr` CLI (pinned in
-  `devDependencies`) bundles its own Deno-based publisher, so no Deno install is
-  needed. Publishing runs on push to `main` and only when `jsr.json`'s version is
-  not yet on JSR.
+  commit SHAs with a version comment. Publishing runs on push to `main` and only
+  when `package.json`'s version is not yet on npm. It uses npm trusted
+  publishing, which names `publish.yml`: renaming that file breaks releases.
 - `validate`'s dependency-age audit still reads `deno.json`/`deno.jsonc` files in
   other checkouts; that is CLI behavior, not this repo's toolchain.
 - `secret-scan.yml` (gitleaks) runs on every PR and push to main; never suppress
