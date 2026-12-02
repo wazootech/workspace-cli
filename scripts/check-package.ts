@@ -23,6 +23,8 @@ import process from "node:process";
 import { capture, type Result } from "./capture.ts";
 
 const NAME = "@wazootech/workspace";
+const BIN = { wspace: "bin/wspace.js" };
+const EXPORTS = [".", "./cli"];
 const REQUIRED = [
   "LICENSE",
   "README.md",
@@ -97,6 +99,7 @@ async function checkCommand(spec: string): Promise<void> {
     [project, "npx", "--no-install", "wspace"],
     [project, "bun", `node_modules/${NAME}/bin/wspace.js`],
     [project, ...deno, `npm:${NAME}`],
+    [project, ...deno, `npm:${NAME}/cli`],
   ];
   if (onRegistry) ways.push([empty, ...deno, `npm:${spec}`]);
   for (const [cwd, command, ...args] of ways) {
@@ -122,9 +125,12 @@ try {
   const root = join(project, "node_modules", NAME);
   const manifest = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
-  ) as { version: string; exports: Record<string, unknown> };
+  ) as { version: string; bin: unknown; exports: object };
+  // A `wspace` elsewhere on this machine could answer for a missing command.
+  assert.deepEqual(manifest.bin, BIN);
+  assert.deepEqual(Object.keys(manifest.exports), EXPORTS);
   await checkFiles(root);
-  await checkExports(Object.keys(manifest.exports));
+  await checkExports(EXPORTS);
   await checkCommand(spec);
   console.log(`${NAME} ${manifest.version} works on Node, Bun and Deno.`);
 } finally {

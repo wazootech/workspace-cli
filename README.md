@@ -320,9 +320,8 @@ deno run -A npm:@wazootech/workspace check
 Use the full package name. The `wspace` package on npm is an unrelated tool by
 someone else, so don't run `npx wspace` unless this package is installed.
 
-If Deno installs the version before one that was just released, its 24-hour
-delay for new packages is holding the new one back. Add
-`--minimum-dependency-age=0` to the command.
+For 24 hours after a release, Deno installs the version before it, or fails if
+there is none. Add `--minimum-dependency-age=0` to the command to get the new one.
 
 With Deno, `-A` grants the permissions `wspace` needs. To grant less, use
 `--allow-read --allow-write --allow-env --allow-run=git,gh,robocopy,rmdir,rm`.
@@ -341,7 +340,8 @@ bun run build
 
 Versions up to 0.8.4 were published on JSR as `@wazoo/workspace`. They still
 install, but new versions are only on npm. If you installed it with Deno,
-replace it under the same name:
+replace it under the same name. The `/cli` at the end of the old command is no
+longer needed:
 
 ```sh
 deno install -g -A -f --name wspace npm:@wazootech/workspace
