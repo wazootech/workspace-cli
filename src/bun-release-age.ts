@@ -3,9 +3,9 @@
  *
  * Bun delays new releases with `minimumReleaseAge` in `bunfig.toml`, and
  * installs them the moment they appear when it is unset. Exemptions go in
- * `minimumReleaseAgeExcludes` under the registry name: a JSR dependency
- * installed as `"@scope/name": "npm:@jsr/scope__name@…"` is matched only by
- * `@jsr/scope__name`.
+ * `minimumReleaseAgeExcludes` under the registry name: an npm dependency is
+ * matched by `@scope/name`, and a JSR dependency installed as
+ * `"@scope/name": "npm:@jsr/scope__name@…"` only by `@jsr/scope__name`.
  */
 
 import { parse as parseToml } from "@std/toml";
@@ -20,6 +20,9 @@ const SECTIONS = [
   "optionalDependencies",
 ];
 const JSR_REGISTRY_NAME = /^(?:npm:)?(@jsr\/([^/@]+?)__([^/@]+))(?:@|$)/;
+const NPM_ALIAS = /^npm:(@[^/@]+\/[^/@]+)(?:@|$)/;
+/** Ranges that never reach a registry: `workspace:*`, `file:`, `github:`, URLs. */
+const NOT_A_REGISTRY = /^(?!npm:)[a-z+]+:/i;
 
 /** The `[install]` table of a bunfig, or undefined when it does not parse. */
 function installTable(text: string): Record<string, unknown> | undefined {
@@ -31,15 +34,21 @@ function installTable(text: string): Record<string, unknown> | undefined {
     : {};
 }
 
-/** JSR dependencies of one package.json: registry name to package name. */
-function jsrDependencies(manifest: Record<string, unknown>) {
+/** Scoped dependencies of one package.json: registry name to package name. */
+function scopedDependencies(manifest: Record<string, unknown>) {
   const found = new Map<string, string>();
   for (const section of SECTIONS) {
     const entries = Object.entries((manifest[section] as object) ?? {});
     for (const [key, value] of entries) {
-      const match =
-        JSR_REGISTRY_NAME.exec(String(value)) ?? JSR_REGISTRY_NAME.exec(key);
-      if (match) found.set(match[1]!, `@${match[2]}/${match[3]}`);
+      const range = String(value);
+      const jsr = JSR_REGISTRY_NAME.exec(range) ?? JSR_REGISTRY_NAME.exec(key);
+      if (jsr) {
+        found.set(jsr[1]!, `@${jsr[2]}/${jsr[3]}`);
+        continue;
+      }
+      if (NOT_A_REGISTRY.test(range)) continue;
+      const name = range.startsWith("npm:") ? NPM_ALIAS.exec(range)?.[1] : key;
+      if (name?.startsWith("@")) found.set(name, name);
     }
   }
   return found;
@@ -93,7 +102,7 @@ export function auditBunReleaseAge(
     if (!parsed) continue;
     const listed = install["minimumReleaseAgeExcludes"];
     const excluded = new Set(Array.isArray(listed) ? listed : []);
-    for (const [registryName, name] of [...jsrDependencies(parsed)].sort()) {
+    for (const [registryName, name] of [...scopedDependencies(parsed)].sort()) {
       if (name === parsed["name"] || excluded.has(registryName)) continue;
       if (!firstPartyScopes.has(name.slice(0, name.indexOf("/")))) continue;
       findings.push({

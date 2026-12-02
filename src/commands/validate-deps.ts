@@ -30,14 +30,15 @@ export async function run(
 
   const configs = await collectDenoConfigs(repoPaths);
   const files = (name: RegExp) => collectConfigFiles(repoPaths, name);
-  const scopes = firstPartyScopes(configs, await files(/^jsr\.json$/));
+  const packages = await files(/^package\.json$/);
+  const scopes = firstPartyScopes(
+    configs,
+    await files(/^jsr\.json$/),
+    packages,
+  );
   const findings = [
     ...auditDependencyAge(configs, scopes),
-    ...auditBunReleaseAge(
-      await files(/^bunfig\.toml$/),
-      await files(/^package\.json$/),
-      scopes,
-    ),
+    ...auditBunReleaseAge(await files(/^bunfig\.toml$/), packages, scopes),
   ];
   if (opts.json) {
     console.log(JSON.stringify(findings, null, 2));

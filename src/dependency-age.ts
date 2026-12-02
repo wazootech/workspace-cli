@@ -12,9 +12,11 @@
  * "minimumDependencyAge": { "age": "P1D", "exclude": ["jsr:@wazoo/reasoner"] }
  * ```
  *
- * A package is first-party when some checked-out repo's `jsr.json` or
- * `deno.json` declares a `name` in the same JSR scope. `exclude` takes exact
- * package names, so every imported first-party package must be listed.
+ * A package is first-party when some checked-out repo publishes a `name` in the
+ * same scope: from its `jsr.json` or `deno.json` (JSR), or from a root
+ * `package.json` that is not `private` (npm). `exclude` takes exact package
+ * names with their registry prefix, so every imported first-party package must
+ * be listed.
  */
 
 import { parse as parseJsonc } from "@std/jsonc";
@@ -49,14 +51,27 @@ export async function collectDenoConfigs(
   });
 }
 
-/** The JSR scopes this workspace publishes, from each manifest's `name`. */
+/**
+ * The name a root `package.json` publishes to npm. Nested manifests are
+ * fixtures, templates and vendored code as often as packages, so they do not
+ * make a scope ours.
+ */
+function npmPublishedName({ file, text }: ConfigFile): unknown {
+  if (file !== "package.json") return undefined;
+  const manifest = parseObject(text, JSON.parse);
+  return manifest?.["private"] === true ? undefined : manifest?.["name"];
+}
+
+/** The scopes this workspace publishes, from each manifest's `name`. */
 export function firstPartyScopes(
   configs: DenoConfigFile[],
   jsrManifests: ConfigFile[] = [],
+  npmManifests: ConfigFile[] = [],
 ): Set<string> {
   const names = [
     ...configs.map(({ config }) => config.name),
     ...jsrManifests.map(({ text }) => parseObject(text, JSON.parse)?.["name"]),
+    ...npmManifests.map(npmPublishedName),
   ];
   const scopes = new Set<string>();
   for (const name of names) {
@@ -66,7 +81,8 @@ export function firstPartyScopes(
   return scopes;
 }
 
-const JSR_SPECIFIER = /^jsr:(@[^/@]+\/[^/@]+)/;
+/** `jsr:@scope/name…` or `npm:@scope/name…`, without a version or subpath. */
+const REGISTRY_SPECIFIER = /^((?:jsr|npm):\/?(@[^/@]+\/[^/@]+))/;
 
 function scopeOf(packageName: string): string | undefined {
   return /^(@[^/]+)\//.exec(packageName)?.[1];
@@ -119,11 +135,12 @@ export function auditDependencyAge(
     const missing = new Set<string>();
     for (const specifier of Object.values(imports)) {
       if (typeof specifier !== "string") continue;
-      const name = JSR_SPECIFIER.exec(specifier)?.[1];
-      if (!name || config.name === name) continue;
+      const [, matched, name] = REGISTRY_SPECIFIER.exec(specifier) ?? [];
+      if (!matched || !name || config.name === name) continue;
+      const entry = matched.replace(":/", ":");
       const scope = scopeOf(name);
-      if (scope && scopes.has(scope) && !excluded.has(`jsr:${name}`)) {
-        missing.add(`jsr:${name}`);
+      if (scope && scopes.has(scope) && !excluded.has(entry)) {
+        missing.add(entry);
       }
     }
     // A zero age already exempts everything; the zero-age finding covers it.
