@@ -5,8 +5,7 @@
   <br /><br />
   <em>Git-native CLI for the Wazoo multi-repo workspace.</em>
   <br /><br />
-  <a href="https://jsr.io/@wazoo/workspace"><img src="https://jsr.io/badges/@wazoo/workspace" alt="JSR" /></a>
-  <a href="https://jsr.io/@wazoo/workspace/score"><img src="https://jsr.io/badges/@wazoo/workspace/score" alt="JSR Score" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/workspace"><img src="https://img.shields.io/npm/v/@wazootech/workspace" alt="npm" /></a>
   <a href="https://github.com/wazootech/workspace-cli"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/workspace-cli"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
@@ -297,55 +296,56 @@ it never needs to be taught the conventions twice.
 
 ## Install
 
-Install from JSR as the `wspace` binary:
+With Node.js 22 or newer:
 
 ```sh
-deno install -g -A --name wspace jsr:@wazoo/workspace/cli
+npm install -g @wazootech/workspace
 ```
 
-Use the `/cli` subpath export — the runnable CLI entry — not the bare
-`jsr:@wazoo/workspace` package (which exposes the library and produces a no-op
-`wspace` when installed globally). `-A` grants the permissions `wspace` needs;
-omit it if you prefer to grant specific flags (e.g.
-`--allow-read --allow-write --allow-env --allow-run=git,gh,robocopy,rmdir,rm`)
-or use Prompts.
+With Bun or Deno:
 
+```sh
+bun add -g @wazootech/workspace
+deno install -g -A --name wspace npm:@wazootech/workspace
+```
+
+To run it once without installing, use any of these:
+
+```sh
+npx @wazootech/workspace check
+bunx @wazootech/workspace check
+deno run -A npm:@wazootech/workspace check
+```
+
+Use the full package name. The `wspace` package on npm is an unrelated tool by
+someone else, so don't run `npx wspace` unless this package is installed.
+
+For 24 hours after a release, Deno installs the version before it, or fails if
+there is none. Add `--minimum-dependency-age=0` to the command to get the new one.
+
+With Deno, `-A` grants the permissions `wspace` needs. To grant less, use
+`--allow-read --allow-write --allow-env --allow-run=git,gh,robocopy,rmdir,rm`.
 On Windows, `wspace` reads local repository state by starting Git for Windows'
 `git.exe` directly (`<git>\mingw64\bin\git.exe`), skipping the launcher on
 `PATH`. A restricted `--allow-run` list can add that path; without it `wspace`
 uses `git`, which is slower.
 
-If a release you just published still resolves to the previous version, Deno's
-24-hour dependency age policy is holding it back. Add `--min-dep-age 0` to the
-install:
-
-```sh
-deno install -g -A --name wspace --min-dep-age 0 jsr:@wazoo/workspace/cli
-```
-
-(Deno 2.9+ names the compile-time flag `--minimum-dependency-age 0`; see #135.)
-
-Or build a local binary:
+Or build a binary with no runtime dependencies, which needs Bun:
 
 ```sh
 bun run build
 ```
 
-Building needs Bun; `deno install` above needs a Deno runtime (v2+). The built
-`wspace` binary has no runtime dependencies.
+### Moving from JSR
 
-### Running without a Deno install
-
-JSR also serves the package in Node-compatible form, which needs no Deno
-installation:
+Versions up to 0.8.4 were published on JSR as `@wazoo/workspace`. They still
+install, but new versions are only on npm. If you installed it with Deno,
+replace it under the same name. The `/cli` at the end of the old command is no
+longer needed:
 
 ```sh
-npx jsr add @wazoo/workspace
-node node_modules/@wazoo/workspace/src/cli.js check --json
+deno install -g -A -f --name wspace npm:@wazootech/workspace
 ```
-
-JSR forwards `exports` but not `bin`, so this runs the CLI rather than putting a
-`wspace` command on `PATH`; add a one-line wrapper if you want one.
 
 ## Development
 
@@ -354,12 +354,15 @@ bun install --frozen-lockfile --ignore-scripts
 bun run ci
 ```
 
-Runs `bun fmt --check`, Oxlint, `lint:imports`, `bun check`, `check:manifests`
-(`package.json` and `jsr.json` agree), and `bun test` (includes integration
-tests against real local git repositories). `bun run publish:dry` runs
-`jsr publish --dry-run`.
+Runs `bun fmt --check`, Oxlint, `lint:imports`, `bun check` and `bun test`
+(includes integration tests against real local git repositories).
+
+`bun run check:package` builds the npm package, installs it into an empty
+project, and uses it on Node, Bun and Deno. It needs all three. To release,
+change `version` in `package.json`; merging that to `main` publishes it.
 
 ## Docs
 
 - [ADR-0002: Conservative update policy](docs/adr/0002-conservative-update-policy.md)
 - [ADR-0004: The wspace command name](docs/adr/0004-wspace-command-name.md)
+- [ADR-0008: Publish on npm](docs/adr/0008-publish-on-npm.md)

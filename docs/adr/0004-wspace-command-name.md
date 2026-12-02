@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-08
+- Amended by: ADR-0008 (the package is on npm as `@wazootech/workspace`)
 - Updated: 2026-08 — decision revised to `wspace` (see below)
 
 ## Context

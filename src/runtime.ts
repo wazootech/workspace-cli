@@ -1,16 +1,15 @@
 /**
  * Runtime edge — the one module in `src/` that touches the host runtime.
  *
- * `wspace` runs on Bun (from source or as a `bun build --compile` binary), on
- * Deno (the published JSR package) and on Node (via the JSR npm-compatibility
- * package). Two host interfaces do not exist on Node, so both are owned here:
+ * `wspace` runs on Bun (from source or as a `bun build --compile` binary), and
+ * on Node, Bun and Deno from the npm package. Two host interfaces do not exist on Node, so both are owned here:
  *
  *  - Deno's `Deno.*` globals, replaced with `node:` builtins; Deno implements
  *    the `node:` specifiers natively, so one implementation serves both
  *    runtimes;
  *  - `@std/fs`, which is Deno-only. Its `exists` and `walk` call the `Deno`
- *    global directly — in the TypeScript source *and* in the JavaScript JSR
- *    ships to npm — so importing it type-checks and tests clean on Deno while
+ *    global directly — in the TypeScript source *and* in the published
+ *    JavaScript — so importing it type-checks and tests clean on Deno while
  *    throwing `ReferenceError: Deno is not defined` on Node. The two call
  *    shapes this CLI needs live here instead, as {@link pathExists} and
  *    {@link walkDirectoryTree}.

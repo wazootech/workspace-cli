@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-10
+- Amended by: ADR-0008 (the package is on npm as `@wazootech/workspace`)
 - Amends: ADR-0006 (its purge strategies named `Deno.remove` directly)
 - Related: issues [#160](https://github.com/wazootech/workspace-cli/issues/160),
   [#159](https://github.com/wazootech/workspace-cli/issues/159),
