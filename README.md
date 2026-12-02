@@ -168,16 +168,17 @@ in manifest order.
   repositories at once; a real run takes them one at a time. See ADR-0006.
 - `wspace validate [--deps] [--json]` — validate the manifest without touching
   any repository. With `--deps`, also audit the release-age delay in every
-  checked-out repo. A first-party JSR package is one in a scope some
-  checked-out repo publishes (the `name` in its `jsr.json` or `deno.json`).
+  checked-out repo. A first-party package is one in a scope some
+  checked-out repo publishes: the `name` in its `jsr.json` or `deno.json`, or in
+  its root `package.json` when that is not `private`.
   - Deno (`deno.json`): a repo that imports a first-party package must list it
-    in `minimumDependencyAge.exclude`, and `minimumDependencyAge` must not be
-    `0`.
+    in `minimumDependencyAge.exclude` with its prefix (`npm:@scope/name` or
+    `jsr:@scope/name`), and `minimumDependencyAge` must not be `0`.
   - Bun (`bunfig.toml` with `package.json`): `minimumReleaseAge` must be set
     above `0`, and each first-party dependency must be in
-    `minimumReleaseAgeExcludes` under its registry name
-    (`@jsr/<scope>__<name>`; Bun does not match the import name). Repos without
-    a `bunfig.toml` are not audited.
+    `minimumReleaseAgeExcludes` under its registry name: `@scope/name` on npm,
+    `@jsr/<scope>__<name>` on JSR (Bun does not match the import name). Repos
+    without a `bunfig.toml` are not audited.
 
   Exits 1 on findings. A delayed first-party package fails CI on release day or
   silently resolves to the previous version.
