@@ -121,7 +121,9 @@ try {
   const spec = target();
   await writeFile(join(project, "package.json"), '{"private":true}');
   const tools = ["typescript@5.9"];
-  succeed(run("npm", "install", "--no-audit", "--no-fund", spec, ...tools));
+  // npm reuses a listing for 5 minutes, so a retry would miss a new version.
+  const flags = ["--prefer-online", "--no-audit", "--no-fund"];
+  succeed(run("npm", "install", ...flags, spec, ...tools));
   const root = join(project, "node_modules", NAME);
   const manifest = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
