@@ -66,6 +66,16 @@ this repo's specifics:
   `lint:imports`, `bun check`, tests); CI runs the same task plus a
   `bun build --compile` smoke test and `bun run check:package` on Linux and
   Windows.
+- `bun run mutation` finds gaps in the tests: Stryker changes the code in small ways
+  and lists every change that no test notices. It runs each week
+  ([`mutation.yml`](.github/workflows/mutation.yml)) and only reports. Locally, run
+  one file, with its area from `stryker.config.mjs`:
+  `MUTATION_AREA=other bun run mutation --mutate src/parse-object.ts`.
+  Some survivors behave the same as the original, so don't write a test just to raise
+  the score.
+  Don't do that for code that deletes or moves files or branches (`purge.ts`, `sweep*.ts`,
+  `branch-delete.ts`, `commands/install-force.ts`): a changed copy can delete the wrong
+  thing on your machine. Leave those to CI.
 - `no-explicit-any` is enforced by Oxlint (`--deny-warnings`,
   `.oxlintrc.json`) with no suppressions; `tsconfig.json` sets `strict` and
   CI installs with `--frozen-lockfile`.

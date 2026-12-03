@@ -16,3 +16,6 @@ node_modules/
 # The npm package build
 /dist/
 *.tgz
+# Mutation tests.
+.stryker-tmp/
+reports/
