@@ -1,9 +1,11 @@
-import { SystemGit } from "@/git.ts";
 import { BARE_DEFAULT_HOST, resolveRepository } from "@/resolve.ts";
 import { validateManifestText } from "@/manifest.ts";
 import { validateRepositoryName } from "@/names.ts";
-import { createGitHubRepo } from "@/remote.ts";
 import { readTextFile, writeTextFile } from "@/runtime.ts";
+import {
+  createMissingRemote,
+  type CreateRunners,
+} from "@/commands/add-remote.ts";
 import type { CliOptions, EditRow } from "@/shared.ts";
 import {
   applyEntryEdit,
@@ -19,16 +21,20 @@ import type { WorkspaceManifest } from "@/types.ts";
  * shorthand (optionally creating a missing GitHub repository first) or an
  * explicit URL. Edits surgically and never touches local checkouts.
  */
-export async function run(opts: CliOptions): Promise<number> {
+export async function run(
+  opts: CliOptions,
+  runners?: CreateRunners,
+): Promise<number> {
   const loaded = await loadEditableManifest(opts);
   if (!loaded.ok) return loaded.code;
-  return await runAdd(opts, loaded.manifest, loaded.manifestPath);
+  return await runAdd(opts, loaded.manifest, loaded.manifestPath, runners);
 }
 
 async function runAdd(
   opts: CliOptions,
   manifest: WorkspaceManifest,
   manifestPath: string,
+  runners?: CreateRunners,
 ): Promise<number> {
   if (opts.positional.length > 1 && opts.name !== undefined) {
     console.error("Pass either a positional name or --name, not both");
@@ -40,7 +46,7 @@ async function runAdd(
     return 2;
   }
 
-  const result = await resolveEntry(opts, manifest);
+  const result = await resolveEntry(opts, manifest, runners);
 
   if (result === undefined) return 2;
   const { entry, entryName, rows } = result;
@@ -73,7 +79,7 @@ async function runAdd(
     return 2;
   }
 
-  rows.push({ name: entryName, action: "ADDED" });
+  rows.push({ name: entryName, action: opts.dryRun ? "WOULD_ADD" : "ADDED" });
   printRows(rows, opts.json);
   if (!opts.dryRun) {
     await writeTextFile(manifestPath, newText);
@@ -91,6 +97,7 @@ interface ResolvedEntry {
 async function resolveEntry(
   opts: CliOptions,
   manifest: WorkspaceManifest,
+  runners?: CreateRunners,
 ): Promise<ResolvedEntry | undefined> {
   if (opts.url !== undefined) {
     if (opts.create) {
@@ -133,31 +140,15 @@ async function resolveEntry(
 
   if (!tryValidateName(expanded.name)) return undefined;
 
-  const rows: EditRow[] = [];
+  let rows: EditRow[] = [];
 
-  // --create: probe remote via git ls-remote, then create via gh if missing.
   if (opts.create) {
-    if (!supportsGitHubProbe(host)) {
-      console.error(
-        `--create is only supported for GitHub-hosted repositories (host: ${host})`,
-      );
+    const created = await createMissingRemote(expanded, host, opts, runners);
+    if (typeof created === "string") {
+      console.error(created);
       return undefined;
     }
-    const git = new SystemGit();
-    const exists = await probeRemote(git, expanded.url);
-    if (!exists) {
-      const slug = new URL(expanded.url).pathname
-        .replace(/^\//, "")
-        .replace(/\.git$/, "");
-      const ghOutcome = await createGitHubRepoWithFallback(slug, opts);
-      if (typeof ghOutcome === "string") {
-        console.error(ghOutcome);
-        return undefined;
-      }
-      if (ghOutcome.status === "created") {
-        rows.push({ name: expanded.name, action: "REMOTE_CREATED" });
-      }
-    }
+    rows = created;
   }
 
   // Without --create: expand shorthand and add to manifest. No remote probe.
@@ -170,20 +161,6 @@ async function resolveEntry(
   };
 }
 
-/** Check if a remote URL exists via git ls-remote. */
-async function probeRemote(git: SystemGit, url: string): Promise<boolean> {
-  const result = await git.run(["ls-remote", "--exit-code", url]);
-  return result.code === 0;
-}
-
-/**
- * Whether the given host supports GitHub creation via the `gh` CLI.
- * Extensible for GitHub Enterprise instances in the future.
- */
-function supportsGitHubProbe(host: string): boolean {
-  return host === BARE_DEFAULT_HOST;
-}
-
 function tryValidateName(name: string): boolean {
   try {
     validateRepositoryName(name);
@@ -191,44 +168,6 @@ function tryValidateName(name: string): boolean {
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return false;
-  }
-}
-
-let cachedGh: SystemGit | undefined;
-
-function ghRunner(): SystemGit {
-  cachedGh ??= new SystemGit("gh");
-  return cachedGh;
-}
-
-interface GitHubProbeResult {
-  status: "found" | "created";
-}
-
-async function createGitHubRepoWithFallback(
-  slug: string,
-  opts: CliOptions,
-): Promise<GitHubProbeResult | string> {
-  let visibility: "public" | "private" | undefined;
-  if (opts.visibility !== undefined) {
-    if (opts.visibility !== "public" && opts.visibility !== "private") {
-      return `--visibility must be "public" or "private", got "${opts.visibility}"`;
-    }
-    visibility = opts.visibility;
-  }
-
-  try {
-    const created = await createGitHubRepo(
-      ghRunner(),
-      slug,
-      visibility ?? "private",
-    );
-    if (!created.ok) {
-      return `failed to create ${slug}: ${created.stderr ?? ""}`.trimEnd();
-    }
-    return { status: "created" };
-  } catch {
-    return `gh CLI is not available; cannot create ${slug}. Install gh or add manually with --url`;
   }
 }
 

@@ -26,7 +26,7 @@ jobs:
           # as a ceiling (split pending, wazootech/workspace#50). This list only shrinks.
           cat > "$RUNNER_TEMP/allow" <<'ALLOW'
           src/cli.ts 217
-          src/commands/add.ts 191
+          src/commands/add.ts 141
           src/commands/install.ts 132
           src/dependency-age.ts 121
           src/git.ts 213

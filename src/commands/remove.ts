@@ -79,7 +79,8 @@ async function runRemove(
   if (!opts.dryRun) {
     await writeTextFile(manifestPath, newText);
   }
-  printRows([{ name: target, action: "REMOVED" }], opts.json);
+  const action = opts.dryRun ? "WOULD_REMOVE" : "REMOVED";
+  printRows([{ name: target, action }], opts.json);
   if (checkoutRemains) {
     console.error(
       `NOTE: local checkout remains on disk at ${repoPath}; remove it manually if desired`,

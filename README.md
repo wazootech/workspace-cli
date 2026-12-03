@@ -89,10 +89,10 @@ in manifest order.
   and `update` leaves it alone (`INVALID`). So is one whose `.git` directory git
   does not accept (for example with `HEAD` missing), where git would otherwise
   answer for an enclosing repository; `sweep` removes nothing for it.
-- `wspace init [--host <host>] [--owner <owner>] [<repo...>]` — one-time
-  scaffold for an empty directory: writes a fresh `workspace.json` (schema v4)
-  with optional host/owner and seeded shorthand entries, and creates the
-  standard `repos/` directory. Fails closed if any manifest already exists.
+- `wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
+  one-time scaffold for an empty directory: writes a fresh `workspace.json`
+  (schema v4) with optional host/owner and seeded shorthand entries, and creates
+  the standard `repos/` directory. Fails closed if any manifest already exists.
 - `wspace install [<repo...>]` — clone missing repositories from the manifest
   (or only a specified subset of repos). Prints a warning that fresh clones lack
   gitignored files and repo-specific setup. A path that exists but is not a Git
@@ -100,15 +100,16 @@ in manifest order.
   is an empty directory (or a tree of empty directories). `--force --dry-run`
   previews with `WOULD_CLEAR`.
 - `wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create]
-[--visibility <public|private>]`
+[--visibility <public|private>] [--dry-run]`
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or
   an object entry via `--url` (name defaults to the URL basename, overridable
   with `--name` or a positional name). Edits are surgical and preserve existing
   manifest content. GitHub shorthand entries are probed with `gh`; pass
   `--create` to create a missing repository first (default private). Nothing is
-  cloned; run `wspace install <name>` afterwards.
-- `wspace remove <repo>` — delete the entry whose effective name matches.
-  Surgical edit; local checkouts are never deleted.
+  cloned; run `wspace install <name>` afterwards. `--dry-run` prints `WOULD_ADD`,
+  and `WOULD_CREATE_REMOTE` when `--create` finds no remote, and changes nothing.
+- `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
+  matches. Surgical edit; local checkouts are never deleted.
 - `wspace path <query> [--json]` — print one directory's absolute path, for
   `cd "$(wspace path workspace-cli)"`. When exactly one checkout that the
   manifest declares, as a repository or a sub-workspace (at any depth), is named
