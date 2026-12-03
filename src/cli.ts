@@ -46,11 +46,11 @@ function usage(): void {
 
 Usage:
 wspace check [--json] [--workspace <name>] [--strict]
-  wspace init [--host <host>] [--owner <owner>] [<repo...>]
+  wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]
   wspace install [<repo...>] [--json] [--workspace <name>] [--dry-run] [--force]
   wspace i [<repo...>] [--json] [--workspace <name>] [--dry-run] [--force]  (alias for install)
-  wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>]
-  wspace remove <repo>
+  wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>] [--dry-run]
+  wspace remove <repo> [--dry-run]
   wspace path <query> [--json]
   wspace update [--json] [--workspace <name>] [--dry-run]
   wspace sweep [--dry-run] [--json] [--delete-remote] [--force] [--strict]
@@ -68,7 +68,7 @@ Options:
   --create            add: create a missing GitHub repository before adding
   --visibility <v>    add: visibility used with --create (private|public; default private)
   --json              Machine-readable output
-  --dry-run           Preview write operations without modifying files or running network calls
+  --dry-run           Preview write operations; changes nothing on disk or on a remote
   --workspace <name>  Scope command to a specific sub-workspace (by name)
   --delete-remote     sweep: also delete origin/<branch> (default: keep remotes)
   --force             sweep: override the merge-proof and clean-tree gates;

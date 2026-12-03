@@ -57,7 +57,7 @@ export interface ProcessResult {
  * Resolves for every exit code, including non-zero: callers classify failure
  * from `code`, exactly as they did with `Deno.Command#output()`. Rejects only
  * when the binary cannot be spawned at all — for example when `gh` is not
- * installed — which is the shape `createGitHubRepoWithFallback` relies on to
+ * installed — which is the shape `createMissingRemote` relies on to
  * report "gh CLI is not available".
  *
  * Stdin is detached so a subprocess can never block on a prompt (a credential

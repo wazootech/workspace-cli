@@ -22,7 +22,13 @@ export async function resolveManifestPath(
 
 export interface EditRow {
   name: string;
-  action: "ADDED" | "REMOVED" | "REMOTE_CREATED";
+  action:
+    | "ADDED"
+    | "REMOVED"
+    | "REMOTE_CREATED"
+    | "WOULD_ADD"
+    | "WOULD_REMOVE"
+    | "WOULD_CREATE_REMOTE";
   detail?: string;
 }
 

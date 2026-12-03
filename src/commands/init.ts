@@ -51,6 +51,12 @@ export async function run(opts: CliOptions): Promise<number> {
     return 2;
   }
 
+  if (opts.dryRun) {
+    console.log(`Would create ${target} (schema v${CURRENT_SCHEMA_VERSION})`);
+    console.log("Would create repos/");
+    return 0;
+  }
+
   await makeDirectory(join(targetDir, "repos"));
   await writeTextFile(target, JSON.stringify(doc, null, 2) + "\n");
 
