@@ -1,56 +1,31 @@
 import process from "node:process";
 
-// Each change runs the area's whole test command, and the tests that use real git
-// repositories are slow. So the source is split into areas, and each area runs only
-// the tests that cover it. mutation.yml runs one job per area.
-const sweep = [
-  "src/sweep*.ts",
-  "src/branch-*.ts",
-  "src/purge.ts",
-  "src/commands/sweep.ts",
-];
+// The tests that cover each part of the source; the first match counts. Each change runs
+// them all, and the ones that use real git repositories are slow.
 const repositories = [
-  "src/git*.ts",
-  "src/origin-head.ts",
-  "src/remote.ts",
-  "src/repo-*.ts",
-  "src/status.ts",
-  "src/strays.ts",
-  "src/update.ts",
+  "git",
+  "origin_head",
+  "repo_status",
+  "status",
+  "strays",
+  "broken_checkout",
+  "shadow_ref",
+  "concurrency",
+  "dry_run",
+  "commands",
+  "integration",
 ];
-const areas = {
-  sweep: {
-    mutate: sweep,
-    tests: [
-      "sweep_",
-      "broken_checkout",
-      "shadow_ref",
-      "dry_run",
-      "integration",
-    ],
-  },
-  repositories: {
-    mutate: repositories,
-    tests: [
-      "git",
-      "origin_head",
-      "repo_status",
-      "status",
-      "strays",
-      "broken_checkout",
-      "shadow_ref",
-      "concurrency",
-      "dry_run",
-      "commands",
-      "integration",
-    ],
-  },
-  other: {
-    mutate: [
-      "src/**/*.ts",
-      ...[...sweep, ...repositories].map((files) => `!${files}`),
-    ],
-    tests: [
+const suites = [
+  ["src/git", repositories],
+  ["src/origin-head", repositories],
+  ["src/remote", repositories],
+  ["src/repo-", repositories],
+  ["src/status", repositories],
+  ["src/strays", repositories],
+  ["src/update", repositories],
+  [
+    "src/",
+    [
       "commands",
       "concurrency",
       "dependency_age",
@@ -67,27 +42,46 @@ const areas = {
       "strays",
       "validate_conflicts",
     ],
-  },
-};
+  ],
+];
 
-const area = areas[process.env.MUTATION_AREA];
-if (!area) {
+// These delete files, folders or branches. A changed copy can delete the wrong one, and
+// the tests run on your own machine.
+const deletes =
+  /\*|\/(branch-|sweep|purge|placeholder|runtime|install-force)|^(?!src\/)/;
+
+// A changed copy can also run git or gh on something real. So the tests can't find this
+// repository from Stryker's copy of it, reach a git remote over the network, or use your
+// GitHub login.
+process.env.GIT_CEILING_DIRECTORIES = process.cwd().replaceAll("\\", "/");
+process.env.GIT_ALLOW_PROTOCOL = "file";
+process.env.GH_TOKEN = "none";
+
+const at = process.argv.findIndex((arg) => arg === "--mutate" || arg === "-m");
+if (at === -1) {
+  throw new Error("Name the files: bun run mutation --mutate <path>");
+}
+const files = process.argv[at + 1].split(",");
+const unsafe = files.find((file) => deletes.test(file));
+if (unsafe) {
   throw new Error(
-    `Set MUTATION_AREA to one of: ${Object.keys(areas).join(", ")}`,
+    `${unsafe}: name files in src/ one by one, and none that deletes things`,
   );
 }
+const tests = files.flatMap(
+  (file) => suites.find(([start]) => file.startsWith(start))?.[1] ?? [],
+);
 
 export default {
   testRunner: "command",
   commandRunner: {
-    command: `bun test --bail --timeout 120000 ${area.tests.map((name) => `tests/${name}`).join(" ")}`,
+    command: `bun test --bail --timeout 120000 ${tests.map((name) => `tests/${name}`).join(" ")}`,
   },
   coverageAnalysis: "off",
-  mutate: area.mutate,
-  concurrency: 4,
-  // Stryker times the tests alone, then runs four at once, which is slower. With the
-  // usual limit (1.5 times), tests that were only slow counted as caught.
+  concurrency: 2,
+  // Two test runs go at once, which is slower than the one Stryker times first. With
+  // the usual limit (1.5 times), tests that were only slow counted as caught.
   timeoutFactor: 5,
-  reporters: ["clear-text", "html", "json"],
+  reporters: ["clear-text", "html"],
   thresholds: { break: null },
 };
