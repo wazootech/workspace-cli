@@ -6,6 +6,7 @@
   <em>Git-native CLI for the Wazoo multi-repo workspace.</em>
   <br /><br />
   <a href="https://www.npmjs.com/package/@wazootech/workspace"><img src="https://img.shields.io/npm/v/@wazootech/workspace" alt="npm" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/workspace"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworkspace" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/workspace-cli"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/workspace-cli"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
