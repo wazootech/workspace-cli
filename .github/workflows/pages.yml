@@ -1,11 +1,20 @@
 name: Pages
 
+# wspace.wazoo.dev serves the schema from Cloudflare Workers (wrangler.jsonc).
+# GitHub Pages keeps the old address alive: every path under
+# wazootech.github.io/workspace-cli/ redirects to the same path on
+# wspace.wazoo.dev (pages/redirect.html, published as index.html and 404.html).
+# schema.json stays a real copy, because editors and validators that read a
+# "$schema" URL fetch JSON and do not run an HTML redirect.
+
 on:
   push:
     branches:
       - main
     paths:
       - "schema/**"
+      - "pages/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,9 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Stage schema artifact
+      - name: Stage redirect site
         run: |
           mkdir -p dist
+          cp pages/redirect.html dist/index.html
+          cp pages/redirect.html dist/404.html
           cp schema/manifest.schema.json dist/schema.json
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

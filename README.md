@@ -250,6 +250,17 @@ the manifest by walking up from the current directory (like
 `git rev-parse --show-toplevel`). Pass `--manifest <path>` to override
 auto-detection.
 
+The manifest's JSON Schema is
+[`schema/manifest.schema.json`](schema/manifest.schema.json), served at
+<https://wspace.wazoo.dev/schema.json> for editors:
+
+```json
+{ "$schema": "https://wspace.wazoo.dev/schema.json", "schemaVersion": 4 }
+```
+
+The old address, `https://wazootech.github.io/workspace-cli/schema.json`, still
+serves a copy, and every other path there redirects to `wspace.wazoo.dev`.
+
 ## Agent skills
 
 The [`wspace` agent skill](skills/wspace/SKILL.md) guides coding agents through

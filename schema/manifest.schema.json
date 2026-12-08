@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://wazootech.github.io/workspace-cli/schema.json",
+  "$id": "https://wspace.wazoo.dev/schema.json",
   "title": "Workspace manifest",
   "type": "object",
   "required": [
