@@ -19,3 +19,7 @@ node_modules/
 # Mutation tests.
 .stryker-tmp/
 reports/
+
+# Cloudflare Workers: local wrangler state and the static site build.
+.wrangler/
+/_site/
