@@ -4,7 +4,8 @@
  * to work. New code should import from the focused modules directly:
  *
  * - manifest-discovery.ts — finding manifest files on disk
- * - manifest-normalize.ts — parsing, normalizing, validating manifests
+ * - manifest-normalize.ts — parsing, normalizing, and loading manifests
+ * - manifest-validate.ts — validating normalized manifests
  * - manifest-paths.ts — resolving workspace directory paths
  * - workspace-tree.ts — building the resolved workspace tree
  */
@@ -18,19 +19,19 @@ export {
   MANIFEST_EXTENSIONS,
 } from "./manifest-discovery.ts";
 
-// Current schema version lives in discovery (used by normalize for validation)
 export { CURRENT_SCHEMA_VERSION } from "./manifest-discovery.ts";
 
-// Normalization, validation, loading
+// Parsing, normalization, and loading
 export {
   loadManifest,
   normalizeManifest,
   parseManifestText,
-  validateManifest,
   validateManifestText,
-  validateSafeName,
 } from "./manifest-normalize.ts";
 export type { RawManifest } from "./manifest-normalize.ts";
+
+// Validation
+export { validateManifest, validateSafeName } from "./manifest-validate.ts";
 
 // Path resolution
 export { manifestPaths, resolveRepositoryPath } from "./manifest-paths.ts";
