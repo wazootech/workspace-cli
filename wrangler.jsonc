@@ -6,7 +6,7 @@
 // workflow publishes at wazootech.github.io/workspace-cli/schema.json. Workers
 // Builds needs this build command:
 //
-//   mkdir -p _site && cp schema/ws-manifest.schema.json _site/schema.json
+//   mkdir -p _site && cp schema/manifest.schema.json _site/schema.json
 //
 // and runs `npx wrangler preview` (open beta; needs the `previews` block below)
 // on non-production branches, so every pull request gets a preview at
