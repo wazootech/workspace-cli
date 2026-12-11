@@ -810,7 +810,7 @@ test("wspace init scaffolds a manifest and standard directories", async () => {
       owner?: string;
       repositories: string[];
     };
-    assert.deepEqual(doc.schemaVersion, 5);
+    assert.deepEqual(doc.schemaVersion, 4);
     assert.deepEqual(doc.host, "github.com");
     assert.deepEqual(doc.owner, "acme");
     assert.deepEqual(doc.repositories, ["api", "other/tool"]);

@@ -92,7 +92,7 @@ in manifest order.
   answer for an enclosing repository; `sweep` removes nothing for it.
 - `wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
   one-time scaffold for an empty directory: writes a fresh `workspace.json`
-  (schema v5) with optional host/owner and seeded shorthand entries, and creates
+  (schema v4) with optional host/owner and seeded shorthand entries, and creates
   the standard `repos/` directory. Fails closed if any manifest already exists.
 - `wspace install [<repo...>]` — clone missing repositories from the manifest
   (or only a specified subset of repos). Prints a warning that fresh clones lack
@@ -200,7 +200,7 @@ that manifest's `repositoriesDir`, which defaults to `repos/`.
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 4,
   "repositoriesDir": "repos",
   "owner": "acme",
   "workspacesDirectory": "workspaces",
@@ -209,9 +209,9 @@ that manifest's `repositoriesDir`, which defaults to `repos/`.
 }
 ```
 
-`repositoriesDir` defaults to `repos`. The older `repositoriesDirectory`
-spelling still loads with a deprecation warning. If both are set,
-`repositoriesDir` takes precedence.
+Schema v4 accepts `repositoriesDir` as an optional alias for
+`repositoriesDirectory`. If both keys are set, `repositoriesDir` takes
+precedence. If neither is set, checkouts go under `repos`.
 
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object

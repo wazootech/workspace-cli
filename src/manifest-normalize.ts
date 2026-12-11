@@ -178,10 +178,5 @@ export async function loadManifest(
   const raw = parseManifestText(manifestPath, await readTextFile(manifestPath));
   const manifest = normalizeManifest(raw, manifestPath);
   validateManifest(manifest);
-  if (raw.repositoriesDirectory !== undefined) {
-    console.warn(
-      `Warning: Manifest ${manifestPath}: "repositoriesDirectory" is deprecated. Use "repositoriesDir".`,
-    );
-  }
   return manifest;
 }

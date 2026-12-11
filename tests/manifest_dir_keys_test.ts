@@ -7,29 +7,26 @@ import { makeTempDir, runCli } from "./helpers.ts";
 test("wspace install resolves repository directory keys in manifests", async (t) => {
   const cases = [
     {
-      name: "schema v5 short key without a warning",
-      manifest: { schemaVersion: 5, repositoriesDir: "custom-checkouts" },
+      name: "schema v4 with the short key",
+      manifest: { schemaVersion: 4, repositoriesDir: "custom-checkouts" },
       expected: "custom-checkouts",
-      deprecated: false,
     },
     {
-      name: "schema v4 long key with a warning",
+      name: "schema v4 with the long key",
       manifest: { schemaVersion: 4, repositoriesDirectory: "legacy-checkouts" },
       expected: "legacy-checkouts",
-      deprecated: true,
     },
     {
       name: "short key wins when both keys appear",
       manifest: {
-        schemaVersion: 5,
+        schemaVersion: 4,
         repositoriesDir: "custom-checkouts",
         repositoriesDirectory: "legacy-checkouts",
       },
       expected: "custom-checkouts",
-      deprecated: true,
     },
   ];
-  for (const { name, manifest, expected, deprecated } of cases) {
+  for (const { name, manifest, expected } of cases) {
     await t.test(name, async () => {
       const dir = await makeTempDir();
       try {
@@ -43,14 +40,7 @@ test("wspace install resolves repository directory keys in manifests", async (t)
         const warnings = result.stderr
           .split(/\r?\n/)
           .filter((line) => line.startsWith("Warning: Manifest "));
-        assert.deepEqual(
-          warnings,
-          deprecated
-            ? [
-                `Warning: Manifest ${manifestPath}: "repositoriesDirectory" is deprecated. Use "repositoriesDir".`,
-              ]
-            : [],
-        );
+        assert.deepEqual(warnings, []);
         const entries = await readdir(dir);
         assert.deepEqual(entries.sort(), [expected, "workspace.json"].sort());
       } finally {

@@ -112,7 +112,7 @@ test("init: scaffolds manifest and directories", async () => {
     }
 
     const content = JSON.parse(await readText(manifestPath));
-    assert.deepEqual(content.schemaVersion, 5);
+    assert.deepEqual(content.schemaVersion, 4);
   } finally {
     await rm(tempDir, { recursive: true });
   }

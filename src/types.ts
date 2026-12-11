@@ -126,7 +126,7 @@ export interface WorkspaceManifest {
   workspaceRoot?: string;
   /** Repository checkout directory, relative to workspaceRoot unless absolute. */
   repositoriesDir?: string;
-  /** @deprecated Use repositoriesDir instead. */
+  /** Alias for repositoriesDir, which takes precedence when both are set. */
   repositoriesDirectory?: string;
   /** Directory (relative to workspaceRoot) for workspace repository checkouts. Defaults to repositoriesDir. */
   workspacesDirectory?: string;

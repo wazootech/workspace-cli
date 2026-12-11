@@ -12,7 +12,7 @@ import { currentDirectory, makeDirectory, writeTextFile } from "@/runtime.ts";
 import type { CliOptions } from "@/shared.ts";
 
 /**
- * Scaffold a brand-new workspace: write a fresh manifest (schema v5) with
+ * Scaffold a brand-new workspace: write a fresh manifest (schema v4) with
  * optional host/owner and seeded shorthand entries, create the standard
  * directories, and point the user at `wspace install`. Fails closed when any
  * manifest already exists in the target directory; seeds are validated through

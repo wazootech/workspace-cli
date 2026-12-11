@@ -31,8 +31,7 @@
     },
     "repositoriesDirectory": {
       "type": "string",
-      "deprecated": true,
-      "description": "Deprecated alias for repositoriesDir. When both keys are present, repositoriesDir takes precedence."
+      "description": "Alias for repositoriesDir. When both keys are present, repositoriesDir takes precedence."
     },
     "workspacesDirectory": {
       "type": "string",
