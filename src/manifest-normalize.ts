@@ -1,11 +1,11 @@
-import type { RepositoryEntry, WorkspaceManifest } from "./types.ts";
-import { type Repository, resolveRepository } from "./resolve.ts";
+import type { WorkspaceManifest } from "./types.ts";
+import {
+  normalizeEntries,
+  type RawRepositoryEntry,
+} from "./manifest-entries.ts";
 import { CURRENT_SCHEMA_VERSION } from "./manifest-discovery.ts";
 import { validateRepositoryName } from "./names.ts";
 import { readTextFile } from "./runtime.ts";
-
-/** Raw repository entry — shorthand string or unvalidated object. */
-type RawRepositoryEntry = string | Record<string, unknown>;
 
 /**
  * Raw manifest shape as produced by JSON parsing. Repository entries
@@ -19,8 +19,8 @@ export interface RawManifest {
   workspaceRoot?: string;
   repositoriesDirectory?: string;
   workspacesDirectory?: string;
-  repositories: Array<string | RawRepositoryEntry>;
-  workspaces?: Array<string | RawRepositoryEntry>;
+  repositories: RawRepositoryEntry[];
+  workspaces?: RawRepositoryEntry[];
 }
 
 export function parseManifestText(
@@ -96,54 +96,20 @@ export function normalizeManifest(
     );
   }
 
-  const resolveEntry = (
-    at: string,
-    repo: string | Repository,
-  ): RepositoryEntry => {
-    try {
-      return resolveRepository({ host, owner }, repo);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`${at}: ${message}`);
-    }
-  };
-
-  const normalizeEntries = (
-    entries: Array<string | RawRepositoryEntry>,
-    collection: "repositories" | "workspaces",
-  ): RepositoryEntry[] =>
-    entries.map((entry, index) => {
-      const at = `Manifest ${manifestPath}: ${collection}[${index}]`;
-      if (typeof entry === "string") {
-        return resolveEntry(at, entry);
-      }
-      if (entry.owner === undefined) {
-        return {
-          name: typeof entry.name === "string" ? entry.name : "",
-          url: typeof entry.url === "string" ? entry.url : "",
-        };
-      }
-      if (entry.url !== undefined && entry.url !== "") {
-        throw new Error(
-          `${at} sets both "url" and "owner"; they are mutually exclusive - use "url" for an explicit clone target or "owner" to expand against the host.`,
-        );
-      }
-      if (typeof entry.owner !== "string" || entry.owner === "") {
-        throw new Error(`${at}: "owner" must be a non-empty string.`);
-      }
-      return resolveEntry(at, {
-        name: typeof entry.name === "string" ? entry.name : "",
-        host: typeof entry.host === "string" ? entry.host : undefined,
-        owner: entry.owner,
-        url: typeof entry.url === "string" ? entry.url : undefined,
-      });
-    });
-
-  const repositories = normalizeEntries(doc.repositories, "repositories");
+  const context = { host, owner };
+  const repositories = normalizeEntries(
+    doc.repositories,
+    context,
+    `Manifest ${manifestPath}: repositories`,
+  );
   const workspaces =
     doc.workspaces === undefined
       ? undefined
-      : normalizeEntries(doc.workspaces, "workspaces");
+      : normalizeEntries(
+          doc.workspaces,
+          context,
+          `Manifest ${manifestPath}: workspaces`,
+        );
   return {
     schemaVersion: doc.schemaVersion,
     owner: doc.owner,

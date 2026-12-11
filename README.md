@@ -214,6 +214,10 @@ Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object
 entries.
 
+Add an optional `description` string to an object in `repositories` or
+`workspaces` to explain its purpose. `wspace check` shows it in the status
+table and includes it in `--json` output.
+
 Use `wspace add --as-workspace` to add a workspace entry. `install` and `check`
 verify that declared workspace repositories contain a valid child manifest, and
 commands report ordinary repositories and workspace repositories without
