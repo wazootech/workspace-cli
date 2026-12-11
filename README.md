@@ -3,7 +3,7 @@
     <img src="https://wazoo.dev/assets/wazoo.svg" alt="Wazoo Worlds" width="120" />
   </a>
   <br /><br />
-  <em>Git-native CLI for the Wazoo multi-repo workspace.</em>
+  Git-native CLI for the Wazoo multi-repo workspace.
   <br /><br />
   <a href="https://www.npmjs.com/package/@wazootech/workspace"><img src="https://img.shields.io/npm/v/@wazootech/workspace" alt="npm" /></a>
   <a href="https://www.npmjs.com/package/@wazootech/workspace"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworkspace" alt="npm downloads" /></a>
@@ -13,49 +13,39 @@
 
 # wspace — Wazoo workspace CLI
 
-- **Owner:** [@EthanThatOneKid](https://github.com/EthanThatOneKid) (see
-  [`.github/CODEOWNERS`](.github/CODEOWNERS)).
-- **Purpose:** manage a multi-repo Wazoo workspace from one `workspace.json`
-  manifest.
-- **Set up, build, test:** with Bun installed, run
-  `bun install --frozen-lockfile --ignore-scripts && bun run ci`; it formats,
-  lints, type-checks, and tests against the frozen lockfile. See
-  [Development](#development). `bun run build` compiles the `wspace` binary.
+- [@EthanThatOneKid](https://github.com/EthanThatOneKid) owns this repository.
+  See [CODEOWNERS](.github/CODEOWNERS).
+- Manage a multi-repo workspace without Git submodules using one
+  `workspace.json` manifest.
+- With Bun installed, run `bun install --frozen-lockfile --ignore-scripts && bun run ci`
+  to install dependencies and run format, lint, type, and test checks. Run
+  `bun run build` to compile the `wspace` binary. See [Development](#development).
 
-## Goal
+## Design principles
 
-`wspace` is a small, git-native CLI that manages a multi-repo Wazoo workspace
-without Git submodules. It keeps the working rules in one place and makes them
-enforceable from the terminal.
-
-Design principles:
-
-- **Thin over custom.** Prefer plain `git` porcelain/plumbing and well-known
-  directory conventions over bespoke state files. The workspace layout is
-  encoded in a single `workspace.json` manifest.
-- **Conservative mutation.** Commands that write or move state (`update`,
+- Use Git commands and standard checkout directories. Define the workspace
+  layout in `workspace.json`.
+- Commands that write or move state (`update`,
   `install`, `add`, `remove`) refuse to touch dirty repositories, feature
   branches, missing repos, or unmanaged checkouts. `update` only fetches and
-  fast-forwards clean default branches; it never resets, rebases, stashes, or
+  fast-forwards clean default branches. It never resets, rebases, stashes, or
   rewrites history. When the workspace root is itself a git checkout, `update`
   treats it like any other clean default branch and `check` reports it as
   `(workspace root)`. The root's dirty probe ignores untracked files, so its own
   `repos/` and `worktrees/` contents never mark it dirty. Scoped runs
   (`--workspace <name>`) leave the root out entirely.
-- **Machine-readable output.** `check --json` emits structured results for
-  tools; plain output is for humans.
-- **Exit code contract.** `wspace check` exits `0` when the workspace is clean
-  and `1` when any repository is dirty, diverged, missing, or otherwise not in
-  sync. `FEATURE_CLEAN` and `UNMANAGED` stray warnings also exit `0`;
-  `wspace check --strict` promotes every stray to a failure.
-- **Committing does not make a default branch `CLEAN`.** A clean checkout on its
-  default branch is `CLEAN` only when it matches its upstream. Committing there
-  trades `DIRTY` for `DIVERGED` (`N ahead, 0 behind`) and the check still exits
-  `1`; the repo reads `CLEAN` again only after the commit reaches the default
-  branch on the remote (push, merge, then `wspace update`). Do the work on a
-  feature branch or worktree instead: a clean non-default branch reports
-  `FEATURE_CLEAN` whether or not it is pushed. After the PR merges, run
-  `wspace sweep` to remove the merged worktree.
+- Use `check --json` for structured results. The default output is plain text.
+- `wspace check` exits `0` when the workspace is clean and `1` when any
+  repository is dirty, diverged, missing, or otherwise out of sync.
+  `FEATURE_CLEAN` and `UNMANAGED` stray warnings also exit `0`.
+  `wspace check --strict` treats every stray as a failure.
+- A checkout on its default branch is `CLEAN` when the working tree is clean
+  and the branch matches its upstream. A local commit changes `DIRTY` to
+  `DIVERGED` (`N ahead, 0 behind`), and the check still exits `1`. To get back to
+  `CLEAN`, push and merge the work into the remote default branch, then run
+  `wspace update`. Work on a feature branch in a linked worktree. A clean
+  feature branch reports `FEATURE_CLEAN` even before you push it. After the PR
+  merges, run `wspace sweep` to remove the merged worktree.
 
 ## How it works
 
@@ -262,34 +252,21 @@ auto-detection.
 
 ## Agent skills
 
-The [`wspace` agent skill](skills/wspace/SKILL.md) packages the same workspace
-discipline into a loadable skill for coding agents (Claude Code, Cursor,
-OpenCode, Gemini, and others). It is not a thin wrapper around the CLI — it
-encodes a set of opinionated software engineering practices that apply to any
-multi-repo workspace:
+The [`wspace` agent skill](skills/wspace/SKILL.md) guides coding agents through
+multi-repo work in Claude Code, Cursor, OpenCode, Gemini, and other tools.
 
-- **Worktree isolation as default.** The skill makes "never edit the canonical
-  checkout" the only path, not an opt-in. Eliminates an entire class of "oops I
-  was on main" incidents across any multi-repo setup.
-- **Single-round-trip discovery.** `wspace check --json` replaces per-repo `ls`
-  and `git status` probing. Fewer tool calls means faster time to the first
-  useful action and less context consumed per session.
-- **Pipeline with verifiable exit conditions.** Each step ends on a checkable
-  artifact — a clean worktree, green CI, a merged PR — not agent reasoning about
-  whether things look right.
-- **Goal loop with hard boundaries.** The FRAME-SCAN-CLAIM-EXECUTE-REFLECT loop,
-  with deploy, publish, and human-in-the-loop hard stops, is a reusable autonomy
-  pattern for driving any multi-repo backlog to completion.
-- **Token and context economy.** Batch commands into single shell calls, hand
-  off plan artifacts between phases (not full conversations), and leave per-repo
-  command syntax in reference files loaded on demand.
+- Use a linked worktree for changes and keep the canonical checkout clean.
+- Run `wspace check --json` to discover workspace state in one command.
+- Verify each step against a concrete result, such as a clean worktree, passing
+  CI, or a merged pull request.
+- Use the goal loop for multi-repo work. Stop at deploy, publish, and approval
+  steps that require human action.
+- Batch related commands, pass plans between phases, and look up command
+  syntax in the reference files as needed.
 
 ```bash
 npx skills add wazootech/workspace-cli@wspace
 ```
-
-The skill reads the workspace manifest and CLI the same way a human would — but
-it never needs to be taught the conventions twice.
 
 ## Install
 
