@@ -30,7 +30,7 @@ jobs:
           src/commands/install.ts 132
           src/dependency-age.ts 121
           src/git.ts 213
-          src/manifest-normalize.ts 195
+          src/manifest-normalize.ts 162
           src/runtime.ts 122
           src/sweep.ts 163
           src/update.ts 164
