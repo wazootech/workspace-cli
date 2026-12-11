@@ -64,7 +64,10 @@ export function manifestPaths(
 
   const paths: ManifestPaths = {
     root,
-    repositoriesDirectory: dirOption(manifest.repositoriesDirectory, "repos"),
+    repositoriesDirectory: dirOption(
+      manifest.repositoriesDir ?? manifest.repositoriesDirectory,
+      "repos",
+    ),
     workspacesDirectory:
       manifest.workspacesDirectory === undefined
         ? undefined

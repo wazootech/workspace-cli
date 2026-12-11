@@ -7,13 +7,13 @@ import { run } from "@/cli.ts";
 
 /**
  * #144: `validate` must agree with `check`/`install` about cross-manifest
- * collisions. A child workspace whose `repositoriesDirectory` points back at
+ * collisions. A child workspace whose `repositoriesDir` points back at
  * the root's `repos/` makes its repo resolve to the same checkout path as a
  * root repo, which the conflict gate rejects with exit 2.
  */
 async function makeTree(
   dir: string,
-  childRepositoriesDirectory: string,
+  childRepositoriesDir: string,
 ): Promise<string> {
   const childDir = join(dir, "repos", "platform");
   await mkdir(join(childDir, ".git"), { recursive: true });
@@ -21,7 +21,7 @@ async function makeTree(
     join(childDir, "workspace.json"),
     JSON.stringify({
       repositories: [{ name: "shared", url: "https://example.com/shared.git" }],
-      repositoriesDirectory: childRepositoriesDirectory,
+      repositoriesDir: childRepositoriesDir,
     }),
   );
   const manifestPath = join(dir, "workspace.json");

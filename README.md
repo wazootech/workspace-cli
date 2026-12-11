@@ -192,23 +192,26 @@ in manifest order.
 
 A manifest keeps ordinary repositories and workspace repositories in separate
 arrays. Workspace checkouts live in `workspacesDirectory` when it is set;
-otherwise they share `repositoriesDirectory` with ordinary repositories. Both
-arrays accept the same shorthand and object entry forms. A `workspaces` entry is
-cloned at `<workspacesDirectory>/<name>` (or `<repositoriesDirectory>/<name>`
-when unset) and must contain a valid `workspace.json` manifest; its child
-repositories use that child manifest's own `repos/` directory. This makes the
-checkout location deterministic without guessing whether a repository is also a
-workspace.
+otherwise they share `repositoriesDir` with ordinary repositories. Both arrays
+accept the same shorthand and object entry forms. A `workspaces` entry is cloned
+at `<workspacesDirectory>/<name>` (or `<repositoriesDir>/<name>` when unset) and
+must contain a valid `workspace.json` manifest. Child repository checkouts use
+that manifest's `repositoriesDir`, which defaults to `repos/`.
 
 ```json
 {
   "schemaVersion": 4,
+  "repositoriesDir": "repos",
   "owner": "acme",
   "workspacesDirectory": "workspaces",
   "repositories": ["shared-reference"],
   "workspaces": ["platform-workspace"]
 }
 ```
+
+Schema v4 accepts `repositoriesDir` as an optional alias for
+`repositoriesDirectory`. If both keys are set, `repositoriesDir` takes
+precedence. If neither is set, checkouts go under `repos`.
 
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object
@@ -220,25 +223,17 @@ commands report ordinary repositories and workspace repositories without
 collisions.
 
 `wspace install` clones all missing entries from both arrays. A declared
-workspace is validated as a Git repository containing `workspace.json`; once
-present, its child repositories are resolved against that child workspace's own
-`repos/` directory. `--workspace <name>` scopes operations to repositories owned
-by that child workspace.
-
-Schema v4 keeps ordinary repositories and workspace repositories in separate
-arrays. This is intentional: `repositoriesDirectory` remains the source of truth
-for ordinary checkout locations, and the optional `workspacesDirectory`
-separates workspace checkouts when the manifest declares one. The arrays use the
-same shorthand and object entry forms, and names must be unique across both
-arrays.
+workspace is validated as a Git repository containing `workspace.json`.
+`--workspace <name>` scopes operations to repositories owned by that child
+workspace. Names must be unique across both arrays in each manifest.
 
 ## Local names and collisions
 
 An ordinary repository's local checkout directory is always
-`<repositoriesDirectory>/<name>`; a workspace repository's is
+`<repositoriesDir>/<name>`; a workspace repository's is
 `<workspacesDirectory>/<name>` when configured, otherwise
-`<repositoriesDirectory>/<name>`. `name` is the post-expansion label: ownership
-and hosts live in URLs, never in paths. Names therefore cannot contain slashes,
+`<repositoriesDir>/<name>`. `name` is the post-expansion label: ownership and
+hosts live in URLs, never in paths. Names therefore cannot contain slashes,
 backslashes, or path traversal. Two entries conflict only when they resolve to
 the same checkout path — including a shorthand colliding with another entry's
 expanded name within one workspace. The same name may appear in different
