@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "@std/path";
-import { makeTempDir } from "./helpers.ts";
+import { makeTempDir, runCli } from "./helpers.ts";
 import { run } from "@/cli.ts";
 import { score } from "@/commands/path.ts";
 
@@ -43,7 +43,7 @@ interface Fixture {
   dirs: string[];
   repositories?: string[];
   /** Sub-workspace name to the repositories its own manifest declares. */
-  workspaces?: Record<string, string[]>;
+  workspaces?: Record<string, string[] | null>; // null means not cloned yet.
   /** Where the workspace root sits inside the temp directory. */
   rootAt?: string;
 }
@@ -71,6 +71,7 @@ async function runPath(fixture: Fixture, ...args: string[]) {
       workspaces: children.map(([name]) => name),
     });
     for (const [name, repositories] of children) {
+      if (repositories === null) continue;
       const child = join(root, "workspaces", name);
       await mkdir(join(child, ".git"), { recursive: true });
       await writeManifest(child, { repositories });
@@ -239,4 +240,94 @@ test("path searches a workspace that sits under node_modules", async () => {
     "hooks",
   );
   assert.deepEqual([result.code, result.out], [0, "tools/hooks"]);
+});
+
+test("path --workspace limits exact and fuzzy matches to the selected child", async () => {
+  const fixture = {
+    repositories: ["engine"],
+    workspaces: { one: ["engine"], two: ["engine"] },
+    dirs: [
+      "repos/engine/.git",
+      "workspaces/one/repos/engine/.git",
+      "workspaces/two/repos/engine/.git",
+      "workspaces/two/tools/engine-old",
+    ],
+  };
+  const exact = await runPath(fixture, "engine", "--workspace", "two");
+  assert.deepEqual([exact.code, exact.out], [0, "workspaces/two/repos/engine"]);
+  const fuzzy = await runPath(fixture, "engin", "--workspace", "two", "--json");
+  assert.equal(fuzzy.code, 0);
+  const rows: { rel: string }[] = JSON.parse(fuzzy.stdout);
+  assert.deepEqual(
+    rows.map((row) => row.rel.replaceAll("\\", "/")),
+    ["workspaces/two/repos/engine", "workspaces/two/tools/engine-old"],
+  );
+});
+
+test("path never falls back to root for an unknown workspace", async () => {
+  const result = await runPath(
+    WITH_WORKTREE,
+    "engine",
+    "--workspace",
+    "missing",
+  );
+  assert.deepEqual([result.code, result.stdout], [1, ""]);
+  assert.match(result.err.join(" "), /missing/);
+});
+
+test(
+  "path keeps sibling matches when a directory is unreadable",
+  {
+    skip: process.platform === "win32" || process.getuid?.() === 0,
+  },
+  async () => {
+    const root = await makeTempDir();
+    const locked = join(root, "locked");
+    try {
+      await writeManifest(root, { repositories: [] });
+      await mkdir(locked, { mode: 0 });
+      await mkdir(join(root, "tools", "engine"), { recursive: true });
+      const result = await runCli([
+        "path",
+        "engine",
+        "--manifest",
+        join(root, "workspace.json"),
+      ]);
+      assert.deepEqual(
+        [result.code, result.stdout.trim()],
+        [0, join(root, "tools", "engine")],
+      );
+    } finally {
+      await chmod(locked, 0o700);
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test("help aligns check and documents path scoping", async () => {
+  const { stdout } = await runCli(["--help"]);
+  assert.match(stdout, /^  wspace check /m);
+  assert.match(stdout, /^  wspace path .*\[--workspace <name>\]/m);
+});
+
+test("path excludes the selected root and its manifest file", async () => {
+  const result = await runPath(
+    { workspaces: { workspace: [] }, dirs: [] },
+    "workspace",
+    "--workspace",
+    "workspace",
+  );
+  assert.deepEqual([result.code, result.stdout], [1, ""]);
+  assert.deepEqual(result.err, ['No match for "workspace"']);
+});
+
+test("path reports a declared workspace that is not cloned yet", async () => {
+  const result = await runPath(
+    { ...WITH_WORKTREE, workspaces: { team: null } },
+    "engine",
+    "--workspace",
+    "team",
+  );
+  assert.deepEqual([result.code, result.stdout], [1, ""]);
+  assert.deepEqual(result.err, ['Workspace "team" not found']);
 });

@@ -1,3 +1,4 @@
+import { walkDirectoryTree } from "@/walk.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import process from "node:process";
@@ -14,7 +15,6 @@ import {
   readTextFile,
   removePath,
   runProcess,
-  walkDirectoryTree,
   writeTextFile,
 } from "@/runtime.ts";
 

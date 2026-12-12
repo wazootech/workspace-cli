@@ -1,8 +1,13 @@
+import { walkDirectoryTree } from "@/walk.ts";
 import { basename, join, relative } from "@std/path";
-import { pathExists, walkDirectoryTree } from "@/runtime.ts";
-import { type ManifestPaths, resolveRepositoryPath } from "@/manifest.ts";
-import type { CliOptions } from "@/shared.ts";
-import type { WorkspaceManifest } from "@/types.ts";
+import { pathExists } from "@/runtime.ts";
+import {
+  type ManifestPaths,
+  manifestPaths,
+  resolveRepositoryPath,
+} from "@/manifest.ts";
+import { type CliOptions, scopeManifest, flattenResolved } from "@/shared.ts";
+import type { WorkspaceManifest, ResolvedWorkspace } from "@/types.ts";
 
 export interface PathResult {
   /** Display name — the directory basename. */
@@ -28,55 +33,33 @@ function toResult(path: string, root: string): PathResult {
   return { name: basename(path), path, rel: relative(root, path) };
 }
 
-/**
- * Walk the workspace tree in a single pass, returning directories that
- * match the query.
- *
- * Depth rules (from workspace root):
- * - repos/children: depth 1 only (repo names)
- * - other top-level dirs: depth 1 (nested sub-workspaces)
- */
 async function searchWorkspace(
   query: string,
-  paths: ManifestPaths,
+  root: string,
+  displayRoot: string,
 ): Promise<PathResult[]> {
-  const results: PathResult[] = [];
-  const rootLen = paths.root.length;
+  const entries = await walkDirectoryTree(root, {
+    maxDepth: 2,
+    includeFiles: false,
+    skipUnreadable: true,
+    skip: [/[\\/]\.git$/, /[\\/]node_modules$/],
+  });
+  return entries
+    .filter((entry) => entry.path !== root && score(entry.name, query) >= 0)
+    .map((entry) => toResult(entry.path, displayRoot));
+}
 
-  // Depth limits per top-level directory (relative to that dir, not root).
-  // other: 1 (nested sub-workspace dirs).
-  const depthLimit = new Map([["repos", 1]]);
-
-  try {
-    for (const entry of await walkDirectoryTree(paths.root, {
-      maxDepth: 3,
-      includeFiles: false,
-      // Patterns see the whole path. Other dot directories stay listed,
-      // because repositories such as `.github` are named that way.
-      skip: [/[\\/]\.git$/, /[\\/]node_modules$/],
-    })) {
-      if (entry.path === paths.root) continue;
-      if (!entry.isDirectory) continue;
-      // Prune: skip entries deeper than their top-level dir allows.
-      // Depth is from root; subtract 1 for the top-level dir itself.
-      // +1 also skips the path separator (manifestPaths normalizes without trailing sep).
-      const rel = entry.path.slice(rootLen + 1);
-      const segments = rel.split(/[\\/]/);
-      if (segments.length > 1) {
-        const topDir = segments[0];
-        const limit = depthLimit.get(topDir) ?? 1;
-        const depthFromDir = segments.length - 1;
-        if (depthFromDir > limit) continue;
-      }
-      if (score(entry.name, query) >= 0) {
-        results.push(toResult(entry.path, paths.root));
-      }
-    }
-  } catch {
-    // Root doesn't exist or permission error.
-  }
-
-  return results;
+function searchRoot(
+  tree: ResolvedWorkspace,
+  paths: ManifestPaths,
+  name?: string,
+) {
+  if (name === undefined) return paths.root;
+  const child = tree.children?.get(name);
+  const checkout = tree.workspaceEntries?.find((entry) => entry.name === name);
+  if (!child || !checkout?.resolvedPath) return undefined;
+  return manifestPaths(child, join(checkout.resolvedPath, "workspace.json"))
+    .root;
 }
 
 /**
@@ -117,18 +100,24 @@ async function declaredCheckouts(
 
 export async function run(
   opts: CliOptions,
-  manifest: WorkspaceManifest,
+  tree: ResolvedWorkspace,
   paths: ManifestPaths,
 ): Promise<number> {
   const query = opts.positional[0];
   if (!query) {
-    console.error("Usage: wspace path <query> [--json]");
+    console.error("Usage: wspace path <query> [--json] [--workspace <name>]");
     return 2;
   }
 
+  const root = searchRoot(tree, paths, opts.workspace);
+  if (!root) {
+    console.error(`Workspace "${opts.workspace}" not found`);
+    return 1;
+  }
+  const manifest = scopeManifest(opts, flattenResolved(tree, tree.root));
   const declared = await declaredCheckouts(query, manifest, paths);
   const declaredPaths = new Set(declared.map((r) => r.path));
-  const others = (await searchWorkspace(query, paths)).filter(
+  const others = (await searchWorkspace(query, root, paths.root)).filter(
     (r) => !declaredPaths.has(r.path),
   );
   // Declared checkouts lead, so `--json`'s first row is also the plain answer.
