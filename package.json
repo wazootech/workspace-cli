@@ -48,6 +48,7 @@
   "scripts": {
     "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile wspace src/cli.ts",
     "build:package": "tsdown",
+    "build:site": "mkdir -p _site && cp schema/manifest.schema.json _site/schema.json && cp pages/site.html _site/index.html && cp pages/site.html _site/404.html && cp cloudflare/_headers _site/_headers",
     "check": "bun check --no-script",
     "check:package": "bun scripts/check-package.ts",
     "mutation": "stryker run",

@@ -1,36 +1,46 @@
 // Cloudflare Workers Builds config for wspace.wazoo.dev
 // (wazootech/workspace#67).
 //
-// Static assets only: no Worker script. The site is one file, the workspace
-// manifest JSON Schema, copied to _site/schema.json, the same file the Pages
-// workflow publishes at wazootech.github.io/workspace-cli/schema.json, plus
-// cloudflare/_headers, which sends `Access-Control-Allow-Origin: *` as GitHub
-// Pages does, so browser-based editors can fetch the schema. Workers Builds
-// needs this build command:
+// Static assets only: no Worker script. `bun run build:site` (package.json)
+// builds _site/: schema.json (the workspace manifest JSON Schema, the same file
+// the Pages workflow publishes at wazootech.github.io/workspace-cli/schema.json)
+// plus index.html and 404.html from pages/site.html, and cloudflare/_headers,
+// which sends `Access-Control-Allow-Origin: *` as GitHub Pages does, so
+// browser-based editors can fetch the schema. Set the Workers Builds
+// build command to `bun run build:site`, so a renamed source file is fixed here
+// and not in the dashboard.
 //
-//   mkdir -p _site && cp schema/manifest.schema.json _site/schema.json && cp cloudflare/_headers _site/_headers
+// On non-production branches Workers Builds runs `npx wrangler preview` (open
+// beta; needs the `previews` block below), so every pull request gets a preview
+// at <branch>.preview.wspace.wazoo.dev.
 //
-// and runs `npx wrangler preview` (open beta; needs the `previews` block below)
-// on non-production branches, so every pull request gets a preview at
-// <branch>.preview.wspace.wazoo.dev. The route below is preview-only:
-// `enabled: false` keeps production traffic off the hostname, and Cloudflare
-// manages its DNS record and certificate.
+// Routes: `wspace.wazoo.dev` is the production custom domain.
+// `preview.wspace.wazoo.dev` is preview-only: `enabled: false` keeps production
+// traffic off it, and Cloudflare manages its DNS record and certificate.
 //
-// Production: GitHub Pages still serves wazootech.github.io/workspace-cli/.
-// The cutover adds a `wspace.wazoo.dev` custom-domain route here and turns the
-// Pages workflow into a redirect to it. The site has no index.html or 404.html,
-// so other paths get the Workers default 404.
+// GitHub Pages now publishes only a redirect site (see
+// .github/workflows/pages.yml) that sends wazootech.github.io/workspace-cli/<path>
+// to wspace.wazoo.dev/<path>, plus a copy of schema.json for JSON clients that
+// cannot follow an HTML redirect. Unknown paths get 404.html with a 404 status.
+//
+// workers_dev stays on until wspace.wazoo.dev is attached and resolving; turn it
+// off then so the site is not also served from workers.dev.
 {
   "$schema": "https://unpkg.com/wrangler@4.112.0/config-schema.json",
   "name": "workspace-cli",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "_site",
+    "not_found_handling": "404-page",
   },
   "workers_dev": true,
   "preview_urls": true,
   "previews": {},
   "routes": [
+    {
+      "pattern": "wspace.wazoo.dev",
+      "custom_domain": true,
+    },
     {
       "pattern": "preview.wspace.wazoo.dev",
       "custom_domain": true,
