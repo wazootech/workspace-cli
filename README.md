@@ -145,7 +145,9 @@ in manifest order.
   `SKIP_DEFAULT`, `SKIP_MOVED`, `SKIP_REMOTE_UNPROVEN`) are reported rather than
   fatal, so the exit code is non-zero only when a mutation actually broke;
   `--strict` promotes refusals too. `--force` overrides the merge-proof and
-  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A directory is
+  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A worktree
+  without its own `.git` entry is `SKIP_UNREADABLE` even with `--force`,
+  because git may report the enclosing repository's status. A directory is
   purged only after git began removing it and could not finish; when git refuses,
   the row is `FAILED` and nothing is deleted. A sweep deletes only the commit it
   judged, with or without `--force`: a worktree that gained a commit or switched
