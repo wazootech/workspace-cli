@@ -95,10 +95,12 @@ in manifest order.
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or
   an object entry via `--url` (name defaults to the URL basename, overridable
   with `--name` or a positional name). Edits are surgical and preserve existing
-  manifest content. GitHub shorthand entries are probed with `gh`; pass
-  `--create` to create a missing repository first (default private). Nothing is
-  cloned; run `wspace install <name>` afterwards. `--dry-run` prints `WOULD_ADD`,
-  and `WOULD_CREATE_REMOTE` when `--create` finds no remote, and changes nothing.
+  manifest content. For GitHub shorthand entries, `--create` checks for the
+  repository with `git ls-remote` and uses `gh` to create it if missing (private
+  by default). `--dry-run` prints `WOULD_ADD` without writing the manifest.
+  With `--create`, the preview still runs `git ls-remote` and prints
+  `WOULD_CREATE_REMOTE` for a missing repository without calling `gh`.
+  Run `wspace install <name>` after adding the entry to clone it.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
 - `wspace path <query> [--json]` — print one directory's absolute path, for
