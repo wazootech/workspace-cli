@@ -8,6 +8,10 @@
   ],
   "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL of this JSON Schema, for editors. wspace ignores it."
+    },
     "schemaVersion": {
       "type": "integer",
       "minimum": 1
