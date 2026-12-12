@@ -93,6 +93,10 @@ wspace feature — keep it if your workspace wants it.
 
 ## Manifest keys
 
+- Schema v4 accepts `"repositoriesDir"` as an optional alias for
+  `"repositoriesDirectory"`. If both keys appear, `"repositoriesDir"` takes
+  precedence. For a custom checkout directory shared with older versions of
+  `wspace`, keep using `"repositoriesDirectory"`.
 - `"secretsDirectory"` and `"worktreesDirectory"` are no longer part of the
   manifest schema. Workspaces that never set them are unaffected; remove any
   custom values from `workspace.json`. The legacy `"vaultDirectory"` key is

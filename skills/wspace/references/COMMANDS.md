@@ -43,9 +43,9 @@ forms in either:
 
 A `workspaces[]` entry must be a Git repository containing a valid
 `workspace.json` child manifest. Workspace checkouts live under
-`workspacesDirectory` when set, otherwise under `repositoriesDirectory`; the
-child manifest's repositories resolve against that child's own `repos/`
-directory. Use `wspace add --as-workspace` to write a `workspaces[]` entry.
+`workspacesDirectory` when set, otherwise under `repositoriesDir`; the child
+manifest's repositories resolve against that child's own `repos/` directory. Use
+`wspace add --as-workspace` to write a `workspaces[]` entry.
 
 Unknown keys are ignored by the loader (v3 leftovers such as entry-level `path`,
 `groups`, `localFiles`, and `manifest` fall through silently). The only removed
@@ -53,7 +53,7 @@ key that errors is `vaultDirectory`.
 
 ## Local names
 
-A repository checks out at `<repositoriesDirectory>/<name>`, where `name` is the
+A repository checks out at `<repositoriesDir>/<name>`, where `name` is the
 post-expansion label: ownership lives in URLs, never in paths. Names reject
 slashes, backslashes, and traversal. Within one manifest, names must be unique
 across `repositories[]` and `workspaces[]`, even when the directories differ;
