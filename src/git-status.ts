@@ -58,8 +58,9 @@ export async function checkoutStatus(
     "--porcelain=v2",
     "--branch",
     "--ahead-behind",
+    // Only the workspace root opts out, regardless of status.showUntrackedFiles.
+    ignoreUntracked ? "--untracked-files=no" : "--untracked-files=normal",
   ];
-  if (ignoreUntracked) args.push("--untracked-files=no");
   const result = await g.run(args, cwd);
   if (result.code !== 0) {
     const error = result.stderr || `git status exited ${result.code}`;

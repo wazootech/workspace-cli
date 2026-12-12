@@ -29,7 +29,9 @@
   `install`, `add`, `remove`) refuse to touch dirty repositories, feature
   branches, missing repos, or unmanaged checkouts. `update` only fetches and
   fast-forwards clean default branches. It never resets, rebases, stashes, or
-  rewrites history. When the workspace root is itself a git checkout, `update`
+  rewrites history. In managed checkouts, `check` and `update` count untracked
+  files even when Git hides them with `status.showUntrackedFiles=no`.
+  When the workspace root is itself a git checkout, `update`
   treats it like any other clean default branch and `check` reports it as
   `(workspace root)`. The root's dirty probe ignores untracked files, so its own
   `repos/` and `worktrees/` contents never mark it dirty. Scoped runs
