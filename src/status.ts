@@ -65,15 +65,16 @@ export async function collectStatus(
       manifest.repositories,
       async (repository): Promise<RepoStatus> => {
         const repoPath = resolveRepositoryPath(repository, paths);
-        if (repository.error) {
-          return {
-            name: repository.name,
-            path: repoPath,
-            state: "INVALID",
-            detail: repository.error,
-          };
-        }
-        return await repoStatus(g, repository, repoPath);
+        const status: RepoStatus = repository.error
+          ? {
+              name: repository.name,
+              path: repoPath,
+              state: "INVALID",
+              detail: repository.error,
+            }
+          : await repoStatus(g, repository, repoPath);
+        const { description } = repository;
+        return description === undefined ? status : { ...status, description };
       },
     )),
   );
