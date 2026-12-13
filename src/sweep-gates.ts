@@ -110,7 +110,15 @@ export async function removeWorktree(
 ): Promise<string | undefined> {
   const flags = force ? ["--force"] : [];
   const result = await g.run(
-    ["worktree", "remove", ...flags, entry.path],
+    // Git checks again at removal time. Include files created since the first check.
+    [
+      "-c",
+      "status.showUntrackedFiles=normal",
+      "worktree",
+      "remove",
+      ...flags,
+      entry.path,
+    ],
     repoPath,
   );
   if (result.code === 0) return undefined;
