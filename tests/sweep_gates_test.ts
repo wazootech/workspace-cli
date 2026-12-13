@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "@std/path";
+import { dirname, join } from "@std/path";
 import type { GitResult, GitRunner } from "@/git.ts";
 import { pathExists } from "@/runtime.ts";
 import { runSweep, type SweepOptions } from "@/sweep.ts";
@@ -77,6 +77,24 @@ test("a worktree git status cannot read is kept", async () => {
   assert.deepEqual(swept.rows[0].kind, "SKIP_UNREADABLE");
   assert.match(swept.rows[0].detail ?? "", /index/);
   assert.deepEqual(swept.keptFile, true);
+});
+
+test("a missing .git file cannot borrow the enclosing repository's clean status", async () => {
+  for (const options of [{ dryRun: true }, {}, { force: true }]) {
+    const swept = await sweepAfter(async (fixture) => {
+      const root = dirname(fixture.wt);
+      assert.equal((await g.run(["init"], root)).code, 0);
+      await writeFile(join(root, ".gitignore"), "*\n");
+      await addFile(fixture);
+      await rm(join(fixture.wt, ".git"));
+      const status = await g.run(["status", "--porcelain"], fixture.wt);
+      assert.deepEqual([status.code, status.stdout], [0, ""]);
+    }, options);
+    const row = swept.rows.find((entry) => entry.branch === "feat/x");
+    assert.equal(row?.kind, "SKIP_UNREADABLE");
+    assert.match(row.detail ?? "", /\.git/);
+    assert.equal(swept.keptFile, true);
+  }
 });
 
 test("a worktree with a broken .git file is kept", async () => {

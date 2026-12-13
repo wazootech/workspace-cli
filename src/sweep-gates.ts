@@ -1,3 +1,4 @@
+import { join } from "@std/path";
 import { type GitRunner, type WorktreeEntry, worktreeList } from "./git.ts";
 import { purgeDirectory } from "./purge.ts";
 import { pathExists } from "./runtime.ts";
@@ -55,10 +56,15 @@ export async function worktreeHold(
     const detail = "locked; run `git worktree unlock` first";
     return { kind: "SKIP_LOCKED", detail };
   }
-  if (force) return undefined;
-  if (!(await pathExists(entry.path))) {
-    return unreadable("directory is missing (see `git worktree prune`)");
+  // Without its own .git, status can silently report an enclosing repository.
+  if (!(await pathExists(join(entry.path, ".git")))) {
+    return unreadable(
+      (await pathExists(entry.path))
+        ? "worktree .git entry is missing or inaccessible"
+        : "directory is missing (see `git worktree prune`)",
+    );
   }
+  if (force) return undefined;
   try {
     if (!(await hasUncommittedWork(g, entry.path))) return undefined;
     return { kind: "SKIP_DIRTY", detail: "uncommitted or untracked changes" };
