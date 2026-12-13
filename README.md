@@ -116,8 +116,10 @@ in manifest order.
   lists every match, declared checkouts named `<query>` first, and exits `0` if
   there is at least one.
 - `wspace update` — fetch remotes and fast-forward only clean default branches,
-  including the workspace root's own checkout when it is a git repository. It
-  compares with and merges only `refs/remotes/origin/<default>`, never a local
+  including the workspace root's own checkout when it is a git repository.
+  A clean checkout with a detached HEAD reports `SKIP_FEATURE` with the detail
+  `detached HEAD` and is skipped before fetching, including in dry runs.
+  The command compares with and merges only `refs/remotes/origin/<default>`, never a local
   branch or tag called `origin/<default>`. Untracked workspace content (`repos/`, `worktrees/`) does not mark the root
   dirty. `--workspace <name>` updates only the named sub-workspace and leaves
   the root out.
