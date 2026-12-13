@@ -51,12 +51,15 @@ async function sweep(dir: string, options: SweepOptions) {
   );
 }
 
-test("without gh, a squash-merged branch has no merge proof", async () => {
+test("offline and empty GitHub searches report only the missing merge proof", async () => {
   const dir = await makeTempDir();
   try {
     await squashMergedBranch(dir, "feat/squashed");
-    const rows = await sweep(dir, { dryRun: true });
-    assert.deepEqual(rows[0].kind, "SKIP_NOT_MERGED");
+    for (const gh of [undefined, fakeGh({ stdout: "[]" })]) {
+      const [row] = await sweep(dir, { dryRun: true, gh });
+      assert.equal(row.kind, "SKIP_NOT_MERGED");
+      assert.equal(row.detail, "no merge proof against origin/main");
+    }
   } finally {
     await removeTempDir(dir);
   }
@@ -132,27 +135,29 @@ test("a PR head that is a different commit is not proof", async () => {
   }
 });
 
-test("a gh failure leaves the offline result unchanged", async () => {
+test("a failed GitHub lookup explains why sweep kept the branch", async () => {
   const dir = await makeTempDir();
   try {
-    await squashMergedBranch(dir, "feat/gh-down");
-    const failing = fakeGh({ code: 1, stderr: "gh: not logged in" });
-    assert.deepEqual(
-      (await sweep(dir, { dryRun: true, gh: failing }))[0].kind,
-      "SKIP_NOT_MERGED",
-    );
-    // `gh` missing entirely: the runner rejects when it cannot spawn.
-    const missing = fakeGh(new Error("spawn gh ENOENT"));
-    assert.deepEqual(
-      (await sweep(dir, { dryRun: true, gh: missing }))[0].kind,
-      "SKIP_NOT_MERGED",
-    );
-    // Malformed output is ignored too.
-    const garbled = fakeGh({ stdout: "not json" });
-    assert.deepEqual(
-      (await sweep(dir, { dryRun: true, gh: garbled }))[0].kind,
-      "SKIP_NOT_MERGED",
-    );
+    const { wt } = await squashMergedBranch(dir, "feat/gh-down");
+    const cases = [
+      [fakeGh({ code: 1, stderr: "gh: not logged in" }), "gh: not logged in"],
+      [
+        fakeGh({ code: 1, stderr: "API rate limit exceeded\nTry later" }),
+        "API rate limit exceeded Try later",
+      ],
+      [fakeGh({ code: 2 }), "gh exited 2"],
+      [fakeGh(new Error("spawn gh ENOENT")), "spawn gh ENOENT"],
+      [fakeGh({ stdout: "not json" }), "invalid gh pr list output"],
+    ] as const;
+    for (const [gh, reason] of cases) {
+      const [row] = await sweep(dir, { dryRun: true, gh });
+      assert.equal(row.kind, "SKIP_NOT_MERGED");
+      assert.equal(
+        row.detail,
+        `no merge proof against origin/main (GitHub lookup failed: ${reason})`,
+      );
+    }
+    assert(await pathExists(wt));
   } finally {
     await removeTempDir(dir);
   }

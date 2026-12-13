@@ -132,9 +132,9 @@ in manifest order.
   instead). Whatever that cannot prove (squash merges leave the default branch
   moved on) is put to `gh`: was a PR from this branch merged into the default
   branch with a head equal to the branch tip or, for a branch ahead of it, with
-  the same tree? Pass `--offline` to skip the `gh` check; a missing or failing
-  `gh` leaves the offline result unchanged. Whatever cannot be established keeps
-  the worktree. `SKIP_NO_WORK` is a branch that has not moved since it was
+  the same tree? Pass `--offline` to skip the `gh` check. If the lookup fails,
+  the row keeps its offline verdict and includes the GitHub error in `detail`.
+  `SKIP_NO_WORK` is a branch that has not moved since it was
   created, whose commits change no files, or whose tip nothing shows it wrote: a
   new worktree, one reset or fast-forwarded to the default branch, and, offline,
   a fast-forward or merge-commit branch whose reflog is disabled or expired.
