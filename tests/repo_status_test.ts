@@ -120,3 +120,35 @@ test("update does not fetch a checkout git status cannot read", async () => {
     await removeTempDir(dir);
   }
 });
+
+test("check and update detect untracked files hidden by git config", async () => {
+  const dir = await makeTempDir();
+  try {
+    const work = await makeRepoWithMain(dir, "a");
+    const config = await g.run(
+      ["config", "status.showUntrackedFiles", "no"],
+      work,
+    );
+    assert.equal(config.code, 0);
+    await writeFile(join(work, "new.txt"), "draft\n");
+
+    const repo = { name: "a", url: "u" };
+    const row = await repoStatus(g, repo, work);
+    assert.equal(row.state, "DIRTY");
+    assert.equal(hasErrors([row]), true);
+
+    const runner = counting();
+    const [action] = await runUpdate(
+      runner,
+      { repositories: [repo] },
+      pathsFor(dir),
+    );
+    assert.equal(action.kind, "SKIP_DIRTY");
+    assert.equal(
+      runner.calls.some((args) => args.includes("fetch")),
+      false,
+    );
+  } finally {
+    await removeTempDir(dir);
+  }
+});

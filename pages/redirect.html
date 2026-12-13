@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+  GitHub Pages redirect for wazootech.github.io/workspace-cli/ (wazootech/workspace#67).
+  .github/workflows/pages.yml publishes this file as index.html and 404.html, so
+  every path except schema.json lands here. The script keeps the path, query and
+  hash; the meta refresh and the link are fallbacks without JavaScript, and they
+  go to the new site's root.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moved to wspace.wazoo.dev</title>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/^\/workspace-cli(?=\/|$)/, "");
+        location.replace(
+          "https://wspace.wazoo.dev" +
+            (path || "/") +
+            location.search +
+            location.hash,
+        );
+      })();
+    </script>
+    <meta http-equiv="refresh" content="0; url=https://wspace.wazoo.dev/" />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <p>
+      This site moved to
+      <a href="https://wspace.wazoo.dev/">wspace.wazoo.dev</a>.
+    </p>
+  </body>
+</html>

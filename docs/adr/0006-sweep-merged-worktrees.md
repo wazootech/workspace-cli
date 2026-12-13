@@ -135,7 +135,9 @@ merged. Decision 3's ladder gains a last rung:
   not prove, so a sweep of already-proven branches makes no `gh` call.
 - **It degrades to the offline result.** If `gh` is not installed, not
   authenticated, offline, or returns malformed output, the tier yields no proof
-  and the row stays `SKIP_NOT_MERGED`. `--offline` skips it explicitly.
+  and the row retains its offline verdict (`SKIP_NOT_MERGED` or `SKIP_NO_WORK`).
+  The detail reports the lookup failure. A successful search with no match
+  and an explicit `--offline` run keep the original detail.
 - **Decision 8 is relaxed, narrowly.** `--dry-run` still never mutates and never
   runs `git fetch`, but it may issue the read-only `gh pr list` query, because a
   dry run that cannot see a squash merge would not report what a real run does.

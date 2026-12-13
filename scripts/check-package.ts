@@ -29,7 +29,7 @@ const REQUIRED = [
   "LICENSE",
   "README.md",
   "THIRD_PARTY_NOTICES.md",
-  "schema/ws-manifest.schema.json",
+  "schema/manifest.schema.json",
   "skills/wspace/SKILL.md",
 ];
 const IMPORT =
