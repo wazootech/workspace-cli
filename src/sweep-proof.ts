@@ -73,19 +73,27 @@ export async function proveMerged(
 
   let proof = own ? local : undefined;
   let mergedHead: string | undefined;
+  let diagnostic = "";
   if (proof === undefined && remote) {
     // A tip in the baseline is one of its commits: only the same SHA counts.
     const tree = contained ? undefined : await treeHash(g, cwd, tip);
     const head = { branch, tip, tree };
-    const merged = await provePullRequestMerged(g, cwd, head, remote);
-    proof = merged?.detail;
-    mergedHead = merged?.head;
+    const result = await provePullRequestMerged(g, cwd, head, remote);
+    if (result && "error" in result) {
+      const message = result.error.trim().replace(/\s+/g, " ");
+      diagnostic = ` (GitHub lookup failed: ${message})`;
+    } else {
+      proof = result?.detail;
+      mergedHead = result?.head;
+    }
   }
   if (proof === undefined) {
     if (local !== undefined) {
-      return noWork(`${local}, but nothing shows this branch made its tip`);
+      return noWork(
+        `${local}, but nothing shows this branch made its tip${diagnostic}`,
+      );
     }
-    const detail = `no merge proof against ${shortName(baseline)}`;
+    const detail = `no merge proof against ${shortName(baseline)}${diagnostic}`;
     return { kind: "SKIP_NOT_MERGED", detail };
   }
   // Empty commits, or a merge of the default branch, match it trivially.

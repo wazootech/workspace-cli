@@ -10,6 +10,7 @@ import {
   addWorktree,
   advanceMain,
   commitFile,
+  fakeGh,
   g,
   makeRepoWithMain,
   mergeCommit,
@@ -237,6 +238,21 @@ test("only operations that write a commit count as work", async () => {
     const history = await branchHistory(runner, "", "refs/heads/x");
     assert.deepEqual(history?.wrote.has(commit), expected, subject);
   }
+});
+
+test("a failed GitHub lookup preserves the no-work verdict", async () => {
+  const swept = await sweepAfter(async (repo) => {
+    const wt = await repo.add();
+    await repo.advance();
+    await git(wt, "pull", "--ff-only", "origin", "main");
+    return { gh: fakeGh({ code: 1, stderr: "gh: offline" }) };
+  });
+  assert.equal(swept.kind, "SKIP_NO_WORK");
+  assert.match(
+    swept.detail,
+    /nothing shows this branch made its tip .*GitHub lookup failed: gh: offline/,
+  );
+  assert(swept.kept);
 });
 
 test("a branch whose reflog git cannot read is kept", async () => {
