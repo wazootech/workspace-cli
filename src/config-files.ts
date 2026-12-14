@@ -1,8 +1,8 @@
-import { walkDirectoryTree } from "@/walk.ts";
 /** Find the manifests the dependency audits read, in every checked-out repo. */
 
 import { relative } from "@std/path";
 import { readTextFile } from "./runtime.ts";
+import { walkDirectoryTree } from "@/walk.ts";
 
 /** One manifest found inside a repository checkout. */
 export interface ConfigFile {

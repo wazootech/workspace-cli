@@ -22,7 +22,7 @@ const suites = [
   ["src/repo-", repositories],
   ["src/status", repositories],
   ["src/strays", repositories],
-  ["src/update", repositories],
+  ["src/update", [...repositories, "update_detached"]],
   [
     "src/",
     [

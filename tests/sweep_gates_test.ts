@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "@std/path";
+import { dirname, join } from "@std/path";
 import type { GitResult, GitRunner } from "@/git.ts";
 import { pathExists } from "@/runtime.ts";
 import { runSweep, type SweepOptions } from "@/sweep.ts";
@@ -79,6 +79,24 @@ test("a worktree git status cannot read is kept", async () => {
   assert.deepEqual(swept.keptFile, true);
 });
 
+test("a missing .git file cannot borrow the enclosing repository's clean status", async () => {
+  for (const options of [{ dryRun: true }, {}, { force: true }]) {
+    const swept = await sweepAfter(async (fixture) => {
+      const root = dirname(fixture.wt);
+      assert.equal((await g.run(["init"], root)).code, 0);
+      await writeFile(join(root, ".gitignore"), "*\n");
+      await addFile(fixture);
+      await rm(join(fixture.wt, ".git"));
+      const status = await g.run(["status", "--porcelain"], fixture.wt);
+      assert.deepEqual([status.code, status.stdout], [0, ""]);
+    }, options);
+    const row = swept.rows.find((entry) => entry.branch === "feat/x");
+    assert.equal(row?.kind, "SKIP_UNREADABLE");
+    assert.match(row.detail ?? "", /\.git/);
+    assert.equal(swept.keptFile, true);
+  }
+});
+
 test("a worktree with a broken .git file is kept", async () => {
   const swept = await sweepAfter(async (fixture) => {
     await addFile(fixture);
@@ -135,10 +153,31 @@ test("--force removes a dirty worktree", async () => {
   assert.deepEqual(swept.kept, false);
 });
 
+test("removal keeps a late untracked file even when status hides it", async () => {
+  const runner = scripted(async (args) => {
+    if (args.includes("remove")) {
+      await writeFile(join(args.at(-1)!, "keep.txt"), "just written\n");
+    }
+    return undefined;
+  });
+  const swept = await sweepAfter(
+    async ({ work }) => {
+      const result = await g.run(
+        ["config", "status.showUntrackedFiles", "no"],
+        work,
+      );
+      assert.equal(result.code, 0);
+    },
+    { runner },
+  );
+  assert.equal(swept.keptFile, true);
+  assert.equal(swept.rows[0].kind, "FAILED");
+});
+
 test("a removal git refuses leaves the directory alone", async () => {
   // A file that appears after the gate passed: git itself refuses to remove.
   const runner = scripted(async (args) => {
-    if (args[1] !== "remove") return undefined;
+    if (!args.includes("remove")) return undefined;
     await writeFile(join(args.at(-1) ?? "", "keep.txt"), "just written\n");
     return failed("fatal: contains modified or untracked files");
   });
@@ -151,7 +190,7 @@ test("a removal git refuses leaves the directory alone", async () => {
 test("an unreadable worktree list keeps the directory", async () => {
   let removing = false;
   const runner = scripted((args) => {
-    removing ||= args[1] === "remove";
+    removing ||= args.includes("remove");
     return Promise.resolve(removing ? failed("fatal: nope") : undefined);
   });
   const swept = await sweepAfter(() => Promise.resolve(), { runner });
@@ -162,7 +201,7 @@ test("an unreadable worktree list keeps the directory", async () => {
 test("a half-finished removal is purged", async () => {
   // What Windows' "Filename too long" leaves: registration gone, tree present.
   const runner = scripted(async (args, cwd) => {
-    if (args[1] !== "remove") return undefined;
+    if (!args.includes("remove")) return undefined;
     const admin = join(cwd, ".git", "worktrees");
     for (const name of await readdir(admin)) {
       await rm(join(admin, name), { recursive: true });

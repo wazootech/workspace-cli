@@ -1,4 +1,3 @@
-import { walkDirectoryTree } from "@/walk.ts";
 import { basename, join, relative } from "@std/path";
 import { pathExists } from "@/runtime.ts";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@/manifest.ts";
 import { type CliOptions, scopeManifest, flattenResolved } from "@/shared.ts";
 import type { WorkspaceManifest, ResolvedWorkspace } from "@/types.ts";
+import { walkDirectoryTree } from "@/walk.ts";
 
 export interface PathResult {
   /** Display name — the directory basename. */
@@ -55,6 +55,7 @@ function searchRoot(
   name?: string,
 ) {
   if (name === undefined) return paths.root;
+  // The resolver indexes all descendants by their unique workspace names.
   const child = tree.children?.get(name);
   const checkout = tree.workspaceEntries?.find((entry) => entry.name === name);
   if (!child || !checkout?.resolvedPath) return undefined;
@@ -136,7 +137,9 @@ export async function run(
       console.error(`  ${r.rel}`);
     }
     if (results.length > 15) {
-      console.error(`  ... and ${results.length - 15} more`);
+      console.error(
+        `  ... and ${results.length - 15} more (use --json for the full list)`,
+      );
     }
     return 1;
   }

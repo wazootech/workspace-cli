@@ -29,7 +29,10 @@ export function during({ at, when, act }: Moment): GitRunner {
   let done = false;
   return {
     async run(args: string[], cwd?: string): Promise<GitResult> {
-      const now = !done && args.join(" ").startsWith(at);
+      // Match the subcommand after any per-invocation Git configuration.
+      let start = 0;
+      while (args[start] === "-c") start += 2;
+      const now = !done && args.slice(start).join(" ").startsWith(at);
       done ||= now;
       if (now && when === "before") await act();
       const result = await g.run(args, cwd);

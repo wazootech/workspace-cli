@@ -73,6 +73,7 @@ test("checkoutStatus reads without taking the index lock", async () => {
       "--porcelain=v2",
       "--branch",
       "--ahead-behind",
+      "--untracked-files=normal",
     ],
   ]);
 });

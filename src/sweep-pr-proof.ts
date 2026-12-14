@@ -27,14 +27,14 @@ interface PullRequest {
 }
 
 /** Parse `gh pr list --json number,headRefOid`, dropping malformed rows. */
-function parsePullRequests(stdout: string): PullRequest[] {
+function parsePullRequests(stdout: string): PullRequest[] | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout);
   } catch {
-    return [];
+    return undefined;
   }
-  if (!Array.isArray(parsed)) return [];
+  if (!Array.isArray(parsed)) return undefined;
   const rows: PullRequest[] = [];
   for (const item of parsed as unknown[]) {
     const row = item as Partial<PullRequest> | null;
@@ -69,15 +69,15 @@ export interface PullRequestProof {
  * Describe the merged PR into the default branch whose head is the branch tip
  * (same SHA) or, when a tree is given, whose head tree equals it. A tip that has
  * moved past the PR head with new content matches neither, so post-merge work is
- * never swept. Any `gh` failure (not installed, not authenticated, offline)
- * yields no proof, which leaves the ladder's offline result unchanged.
+ * never swept. An empty search returns undefined. A failed lookup returns
+ * its diagnostic separately so it can never count as a proof.
  */
 export async function provePullRequestMerged(
   g: GitRunner,
   cwd: string,
   { branch, tip, tree }: BranchTip,
   { gh, baseBranch, fetchMissing }: RemoteProofOptions,
-): Promise<PullRequestProof | undefined> {
+): Promise<PullRequestProof | { error: string } | undefined> {
   let listed;
   try {
     listed = await gh.run(
@@ -97,12 +97,16 @@ export async function provePullRequestMerged(
       ],
       cwd,
     );
-  } catch {
-    return undefined;
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
   }
-  if (listed.code !== 0) return undefined;
+  if (listed.code !== 0) {
+    return { error: listed.stderr.trim() || `gh exited ${listed.code}` };
+  }
 
-  for (const pr of parsePullRequests(listed.stdout)) {
+  const requests = parsePullRequests(listed.stdout);
+  if (!requests) return { error: "invalid gh pr list output" };
+  for (const pr of requests) {
     const head = pr.headRefOid;
     if (head === tip) {
       return { detail: `PR #${pr.number} merged, tip == PR head`, head };

@@ -1,3 +1,4 @@
+/** usage prints the command list, options and examples for wspace. */
 export function usage(): void {
   console.log(`workspace-cli (wspace)
 

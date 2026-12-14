@@ -29,7 +29,9 @@
   `install`, `add`, `remove`) refuse to touch dirty repositories, feature
   branches, missing repos, or unmanaged checkouts. `update` only fetches and
   fast-forwards clean default branches. It never resets, rebases, stashes, or
-  rewrites history. When the workspace root is itself a git checkout, `update`
+  rewrites history. In managed checkouts, `check` and `update` count untracked
+  files even when Git hides them with `status.showUntrackedFiles=no`.
+  When the workspace root is itself a git checkout, `update`
   treats it like any other clean default branch and `check` reports it as
   `(workspace root)`. The root's dirty probe ignores untracked files, so its own
   `repos/` and `worktrees/` contents never mark it dirty. Scoped runs
@@ -95,10 +97,12 @@ in manifest order.
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or
   an object entry via `--url` (name defaults to the URL basename, overridable
   with `--name` or a positional name). Edits are surgical and preserve existing
-  manifest content. GitHub shorthand entries are probed with `gh`; pass
-  `--create` to create a missing repository first (default private). Nothing is
-  cloned; run `wspace install <name>` afterwards. `--dry-run` prints `WOULD_ADD`,
-  and `WOULD_CREATE_REMOTE` when `--create` finds no remote, and changes nothing.
+  manifest content. For GitHub shorthand entries, `--create` checks for the
+  repository with `git ls-remote` and uses `gh` to create it if missing (private
+  by default). `--dry-run` prints `WOULD_ADD` without writing the manifest.
+  With `--create`, the preview still runs `git ls-remote` and prints
+  `WOULD_CREATE_REMOTE` for a missing repository without calling `gh`.
+  Run `wspace install <name>` after adding the entry to clone it.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
 - `wspace path <query> [--json] [--workspace <name>]` — print one directory's absolute path, for
@@ -115,8 +119,10 @@ in manifest order.
   lists every match, declared checkouts named `<query>` first, and exits `0` if
   there is at least one.
 - `wspace update` — fetch remotes and fast-forward only clean default branches,
-  including the workspace root's own checkout when it is a git repository. It
-  compares with and merges only `refs/remotes/origin/<default>`, never a local
+  including the workspace root's own checkout when it is a git repository.
+  A clean checkout with a detached HEAD reports `SKIP_FEATURE` with the detail
+  `detached HEAD` and is skipped before fetching, including in dry runs.
+  The command compares with and merges only `refs/remotes/origin/<default>`, never a local
   branch or tag called `origin/<default>`. Untracked workspace content (`repos/`, `worktrees/`) does not mark the root
   dirty. `--workspace <name>` updates only the named sub-workspace and leaves
   the root out.
@@ -133,9 +139,9 @@ in manifest order.
   instead). Whatever that cannot prove (squash merges leave the default branch
   moved on) is put to `gh`: was a PR from this branch merged into the default
   branch with a head equal to the branch tip or, for a branch ahead of it, with
-  the same tree? Pass `--offline` to skip the `gh` check; a missing or failing
-  `gh` leaves the offline result unchanged. Whatever cannot be established keeps
-  the worktree. `SKIP_NO_WORK` is a branch that has not moved since it was
+  the same tree? Pass `--offline` to skip the `gh` check. If the lookup fails,
+  the row keeps its offline verdict and includes the GitHub error in `detail`.
+  `SKIP_NO_WORK` is a branch that has not moved since it was
   created, whose commits change no files, or whose tip nothing shows it wrote: a
   new worktree, one reset or fast-forwarded to the default branch, and, offline,
   a fast-forward or merge-commit branch whose reflog is disabled or expired.
@@ -146,7 +152,9 @@ in manifest order.
   `SKIP_DEFAULT`, `SKIP_MOVED`, `SKIP_REMOTE_UNPROVEN`) are reported rather than
   fatal, so the exit code is non-zero only when a mutation actually broke;
   `--strict` promotes refusals too. `--force` overrides the merge-proof and
-  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A directory is
+  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A worktree
+  without its own `.git` entry is `SKIP_UNREADABLE` even with `--force`,
+  because git may report the enclosing repository's status. A directory is
   purged only after git began removing it and could not finish; when git refuses,
   the row is `FAILED` and nothing is deleted. A sweep deletes only the commit it
   judged, with or without `--force`: a worktree that gained a commit or switched
@@ -207,6 +215,10 @@ precedence. If neither is set, checkouts go under `repos`.
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object
 entries.
+
+Add an optional `description` string to an object in `repositories` or
+`workspaces` to explain its purpose. `wspace check` shows it in the status
+table and includes it in `--json` output.
 
 Use `wspace add --as-workspace` to add a workspace entry. `install` and `check`
 verify that declared workspace repositories contain a valid child manifest, and

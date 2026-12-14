@@ -1,4 +1,3 @@
-import { usage } from "./usage.ts";
 import { parseArgs } from "@std/cli/parse-args";
 import { SystemGit } from "./git.ts";
 import {
@@ -10,6 +9,7 @@ import {
 import { cliArgs, exit } from "./runtime.ts";
 import { flattenResolved, resolveManifestPath } from "./shared.ts";
 import type { CliOptions } from "./shared.ts";
+import { usage } from "./usage.ts";
 
 import * as addCmd from "./commands/add.ts";
 import * as checkCmd from "./commands/check.ts";

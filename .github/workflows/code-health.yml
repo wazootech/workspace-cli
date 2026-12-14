@@ -32,7 +32,6 @@ jobs:
           src/git.ts 213
           src/manifest-normalize.ts 152
           src/sweep.ts 163
-          src/update.ts 164
           src/workspace-tree.ts 124
           tests/commands_test.ts 356
           tests/integration_test.ts 1220
