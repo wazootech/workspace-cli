@@ -147,7 +147,9 @@ export async function run(
       console.error(`  ${r.rel}`);
     }
     if (results.length > 15) {
-      console.error(`  ... and ${results.length - 15} more`);
+      console.error(
+        `  ... and ${results.length - 15} more (use --json for the full list)`,
+      );
     }
     return 1;
   }

@@ -168,6 +168,17 @@ test("path fails when two declared checkouts share a name", async () => {
   ]);
 });
 
+test("path lists 15 matches and points to --json for the rest", async () => {
+  const dirs = Array.from({ length: 17 }, (_, i) => `repos/svc-${i}/.git`);
+  const result = await runPath({ dirs }, "svc");
+  assert.deepEqual([result.code, result.stdout], [1, ""]);
+  assert.deepEqual(result.err.length, 17);
+  assert.deepEqual(
+    result.err.at(-1),
+    "... and 2 more (use --json for the full list)",
+  );
+});
+
 test("path stays ambiguous unless the exact name is a checkout", async (t) => {
   const cases: [string, Fixture, string][] = [
     ["substring query", WITH_WORKTREE, "engin"],

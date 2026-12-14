@@ -74,21 +74,25 @@ function pathsFor(dir: string): ManifestPaths {
   return p;
 }
 
-/** Capture stdout output from console.log calls. */
-function captureStdout() {
+/** Captured is what captureStdout returns: fn's result and what it logged. */
+interface Captured<T> {
+  result: T;
+  output: string;
+}
+
+/** captureStdout runs fn with console.log captured, and restores it even if fn throws. */
+async function captureStdout<T>(fn: () => Promise<T>): Promise<Captured<T>> {
   let output = "";
   const original = console.log;
   console.log = (...args: unknown[]) => {
     output += args.map(String).join(" ") + "\n";
   };
-  return {
-    stop() {
-      console.log = original;
-    },
-    output() {
-      return output;
-    },
-  };
+  try {
+    const result = await fn();
+    return { result, output };
+  } finally {
+    console.log = original;
+  }
 }
 
 test("defaultBranch resolves from origin/HEAD", async () => {
@@ -1115,16 +1119,11 @@ test("wspace path finds repo in repos/", async () => {
         workspaceRoot: dir,
       }),
     );
-    const stdout = captureStdout();
-    const code = await run([
-      "path",
-      "my-api",
-      "--manifest",
-      join(dir, "workspace.json"),
-    ]);
-    stdout.stop();
+    const { result: code, output } = await captureStdout(() =>
+      run(["path", "my-api", "--manifest", join(dir, "workspace.json")]),
+    );
     assert.deepEqual(code, 0);
-    assert.deepEqual(stdout.output().trim(), join(reposDir, "my-api"));
+    assert.deepEqual(output.trim(), join(reposDir, "my-api"));
   } finally {
     await removeTempDir(dir);
   }
@@ -1195,17 +1194,11 @@ test("wspace path --json returns all matches", async () => {
         workspaceRoot: dir,
       }),
     );
-    const stdout = captureStdout();
-    const code = await run([
-      "path",
-      "api",
-      "--json",
-      "--manifest",
-      join(dir, "workspace.json"),
-    ]);
-    stdout.stop();
+    const { result: code, output } = await captureStdout(() =>
+      run(["path", "api", "--json", "--manifest", join(dir, "workspace.json")]),
+    );
     assert.deepEqual(code, 0);
-    const results = JSON.parse(stdout.output());
+    const results = JSON.parse(output);
     assert.deepEqual(results.length, 2);
   } finally {
     await removeTempDir(dir);
