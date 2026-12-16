@@ -12,6 +12,7 @@ export type { ClassifyInput } from "./repo-status.ts";
 
 export interface CollectOptions {
   includeRoot?: boolean;
+  includeStrays?: boolean;
   /**
    * Every repository the workspace declares, unscoped. Stray detection judges
    * what is on disk against this list, so a `--workspace` scoped run does not
@@ -25,7 +26,11 @@ export async function collectStatus(
   g: GitRunner,
   manifest: { repositories: RepositoryEntry[] },
   paths: ManifestPaths,
-  { includeRoot = true, knownRepositories }: CollectOptions = {},
+  {
+    includeRoot = true,
+    includeStrays = true,
+    knownRepositories,
+  }: CollectOptions = {},
 ): Promise<RepoStatus[]> {
   const rows: RepoStatus[] = [];
 
@@ -51,14 +56,16 @@ export async function collectStatus(
     }
   }
 
-  rows.push(
-    ...(await scanStrays(
-      knownRepositories ?? manifest.repositories,
-      paths,
-      (name, path) => repoStatus(g, { name, url: "" }, path),
-      includeRoot,
-    )),
-  );
+  if (includeStrays) {
+    rows.push(
+      ...(await scanStrays(
+        knownRepositories ?? manifest.repositories,
+        paths,
+        (name, path) => repoStatus(g, { name, url: "" }, path),
+        includeRoot,
+      )),
+    );
+  }
 
   rows.push(
     ...(await mapConcurrent(
@@ -73,8 +80,10 @@ export async function collectStatus(
               detail: repository.error,
             }
           : await repoStatus(g, repository, repoPath);
-        const { description } = repository;
-        return description === undefined ? status : { ...status, description };
+        if (repository.description !== undefined)
+          status.description = repository.description;
+        if (repository.tags) status.tags = repository.tags;
+        return status;
       },
     )),
   );

@@ -35,7 +35,7 @@
   treats it like any other clean default branch and `check` reports it as
   `(workspace root)`. The root's dirty probe ignores untracked files, so its own
   `repos/` and `worktrees/` contents never mark it dirty. Scoped runs
-  (`--workspace <name>`) leave the root out entirely.
+  (`--workspace <name>` or `--tags <list>`) leave the root out entirely.
 - Use `check --json` for structured results. The default output is plain text.
 - `wspace check` exits `0` when the workspace is clean and `1` when any
   repository is dirty, diverged, missing, or otherwise out of sync.
@@ -186,6 +186,38 @@ in manifest order.
 - `wspace workspaces [--json]` — list discovered sub-workspaces with repo
   counts. `check`, `install`, and `update` accept `--workspace <name>` to scope
   the command to one sub-workspace.
+
+## Repository tags
+
+Add `tags` to an object entry in `repositories` or `workspaces` to group
+checkouts. Shorthand entries have no tags.
+
+```json
+{
+  "schemaVersion": 4,
+  "repositories": [
+    { "name": "api", "owner": "acme", "tags": ["backend", "memory"] },
+    { "name": "worker", "owner": "acme", "tags": ["backend"] }
+  ]
+}
+```
+
+Use `--tags` with `check`, `install`, `update`, or `sweep`. A checkout must
+match every tag. Separate tags with commas or repeat the flag.
+
+```sh
+wspace check --tags backend --json
+wspace update --tags backend,memory --dry-run
+```
+
+The first command checks both repositories and includes their tags in the
+JSON output. The second previews an update for `api` alone.
+
+Tags are case-sensitive. A tag cannot be blank or contain a comma.
+Combine `--tags` with `--workspace <name>` to narrow the selection further.
+A workspace's tags apply only to its own checkout. Install the workspace
+first so its child manifest is available. Tag filters exclude the workspace
+root and unmanaged checkouts.
 
 ## Sub-workspaces
 

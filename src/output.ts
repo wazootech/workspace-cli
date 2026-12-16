@@ -9,18 +9,17 @@ export function printRows(rows: unknown[], json: boolean): void {
   }
 }
 
-/**
- * Scope a manifest to a single sub-workspace by name for commands that
- * support `--workspace` (check, update). Unscoped when unset.
- */
+/** scopeManifest selects entries in the requested workspace with every requested tag. */
 export function scopeManifest(
-  opts: Pick<CliOptions, "workspace">,
+  opts: Pick<CliOptions, "workspace" | "tags">,
   manifest: WorkspaceManifest,
 ): WorkspaceManifest {
-  const repos = opts.workspace
-    ? manifest.repositories.filter((r) => r.workspace === opts.workspace)
-    : manifest.repositories;
-  return { ...manifest, repositories: repos };
+  const repositories = manifest.repositories.filter(
+    (repo) =>
+      (!opts.workspace || repo.workspace === opts.workspace) &&
+      (!opts.tags || opts.tags.every((tag) => repo.tags?.includes(tag))),
+  );
+  return { ...manifest, repositories };
 }
 
 /**

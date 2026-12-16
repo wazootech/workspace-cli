@@ -3,16 +3,16 @@ export function usage(): void {
   console.log(`workspace-cli (wspace)
 
 Usage:
-  wspace check [--json] [--workspace <name>] [--strict]
+  wspace check [--json] [--workspace <name>] [--tags <list>] [--strict]
   wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]
-  wspace install [<repo...>] [--json] [--workspace <name>] [--dry-run] [--force]
-  wspace i [<repo...>] [--json] [--workspace <name>] [--dry-run] [--force]  (alias for install)
+  wspace install [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]
+  wspace i [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]  (alias for install)
   wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>] [--dry-run]
   wspace remove <repo> [--dry-run]
   wspace path <query> [--json] [--workspace <name>]
-  wspace update [--json] [--workspace <name>] [--dry-run]
+  wspace update [--json] [--workspace <name>] [--tags <list>] [--dry-run]
   wspace sweep [--dry-run] [--json] [--delete-remote] [--force] [--strict]
-              [--offline] [--workspace <name>]
+              [--offline] [--workspace <name>] [--tags <list>]
   wspace workspaces [--json]
   wspace validate [--deps] [--json]
 
@@ -28,6 +28,7 @@ Options:
   --json              Machine-readable output
   --dry-run           Preview write operations; changes nothing on disk or on a remote
   --workspace <name>  Scope command to a specific sub-workspace (by name)
+  --tags <list>       Require all comma-separated tags (repeatable)
   --delete-remote     sweep: also delete origin/<branch> (default: keep remotes)
   --force             sweep: override the merge-proof and clean-tree gates;
                       install: clear empty placeholder dirs that block a clone

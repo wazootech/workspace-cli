@@ -3,7 +3,7 @@ import { clone } from "@/git.ts";
 import type { GitRunner } from "@/git.ts";
 import { type ManifestPaths, resolveRepositoryPath } from "@/manifest-paths.ts";
 import type { CliOptions } from "@/cli-options.ts";
-import { printRows } from "@/output.ts";
+import { printRows, scopeManifest } from "@/output.ts";
 import { makeDirectory, pathExists } from "@/runtime.ts";
 import type { WorkspaceManifest } from "@/types.ts";
 import {
@@ -32,13 +32,8 @@ async function cloneMissing(
     const validNames = new Set(manifest.repositories.map((r) => r.name));
     for (const name of targets) {
       if (!validNames.has(name)) {
-        return [
-          {
-            name,
-            state: "UNKNOWN_REPO",
-            detail: `Repository "${name}" not found in manifest`,
-          },
-        ];
+        const detail = `Repository "${name}" not found in manifest`;
+        return [{ name, state: "UNKNOWN_REPO", detail }];
       }
     }
     const targetSet = new Set(targets);
@@ -123,19 +118,9 @@ export async function run(
 ): Promise<number> {
   const targets = opts.subcommand ? [opts.subcommand, ...opts.positional] : [];
 
-  const scoped = opts.workspace
-    ? {
-        ...manifest,
-        repositories: manifest.repositories.filter(
-          (r) => r.workspace === opts.workspace,
-        ),
-      }
-    : manifest;
+  const scoped = scopeManifest(opts, manifest);
 
-  const rows = await cloneMissing(g, scoped, paths, targets, {
-    dryRun: opts.dryRun,
-    force: opts.force,
-  });
+  const rows = await cloneMissing(g, scoped, paths, targets, opts);
   // Warn (never fail) when a target already exists as a duplicate checkout at
   // the workspace root, outside its declared path.
   rows.push(

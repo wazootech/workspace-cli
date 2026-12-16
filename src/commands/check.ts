@@ -12,10 +12,11 @@ export async function run(
   g: GitRunner,
 ): Promise<number> {
   const scoped = scopeManifest(opts, manifest);
-  // Scoped runs (`--workspace <name>`) leave the root out: check only what
+  // Scoped runs leave the root out: check only what
   // was asked for, so an unrelated root state cannot flip the exit code.
   const rows = await collectStatus(g, scoped, paths, {
-    includeRoot: opts.workspace === undefined,
+    includeRoot: opts.workspace === undefined && !opts.tags,
+    includeStrays: !opts.tags,
     knownRepositories: manifest.repositories,
   });
   printRows(rows, opts.json);
