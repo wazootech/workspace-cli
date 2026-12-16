@@ -1,5 +1,5 @@
 import { basename, join } from "@std/path";
-import { readDirectory } from "./runtime.ts";
+import { readDirectory } from "@/runtime.ts";
 
 /** One path visited by {@link walkDirectoryTree}. */
 export interface WalkEntry {

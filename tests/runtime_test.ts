@@ -1,4 +1,3 @@
-import { walkDirectoryTree } from "@/walk.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import process from "node:process";
@@ -17,6 +16,7 @@ import {
   runProcess,
   writeTextFile,
 } from "@/runtime.ts";
+import { walkDirectoryTree } from "@/walk.ts";
 
 test("runProcess captures stdout and a zero exit code", async () => {
   const result = await runProcess("git", ["--version"]);

@@ -1,27 +1,27 @@
 import { parseArgs } from "@std/cli/parse-args";
-import { SystemGit } from "./git.ts";
+import { SystemGit } from "@/git.ts";
 import {
   detectConflicts,
   loadManifest,
   manifestPaths,
   resolveWorkspaceTree,
-} from "./manifest.ts";
-import { cliArgs, exit } from "./runtime.ts";
-import { flattenResolved, resolveManifestPath } from "./shared.ts";
-import type { CliOptions } from "./shared.ts";
-import { usage } from "./usage.ts";
+} from "@/manifest.ts";
+import { cliArgs, exit } from "@/runtime.ts";
+import { flattenResolved, resolveManifestPath } from "@/shared.ts";
+import type { CliOptions } from "@/shared.ts";
+import { usage } from "@/usage.ts";
 
-import * as addCmd from "./commands/add.ts";
-import * as checkCmd from "./commands/check.ts";
-import * as initCmd from "./commands/init.ts";
-import * as installCmd from "./commands/install.ts";
-import * as pathCmd from "./commands/path.ts";
-import * as removeCmd from "./commands/remove.ts";
-import * as sweepCmd from "./commands/sweep.ts";
-import * as updateCmd from "./commands/update.ts";
-import * as validateCmd from "./commands/validate.ts";
-import * as validateDepsCmd from "./commands/validate-deps.ts";
-import * as workspacesCmd from "./commands/workspaces.ts";
+import * as addCmd from "@/commands/add.ts";
+import * as checkCmd from "@/commands/check.ts";
+import * as initCmd from "@/commands/init.ts";
+import * as installCmd from "@/commands/install.ts";
+import * as pathCmd from "@/commands/path.ts";
+import * as removeCmd from "@/commands/remove.ts";
+import * as sweepCmd from "@/commands/sweep.ts";
+import * as updateCmd from "@/commands/update.ts";
+import * as validateCmd from "@/commands/validate.ts";
+import * as validateDepsCmd from "@/commands/validate-deps.ts";
+import * as workspacesCmd from "@/commands/workspaces.ts";
 
 const COMMANDS = [
   "check",

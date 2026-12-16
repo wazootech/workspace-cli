@@ -5,8 +5,8 @@ import {
   manifestPaths,
   resolveRepositoryPath,
 } from "@/manifest.ts";
-import { type CliOptions, scopeManifest, flattenResolved } from "@/shared.ts";
-import type { WorkspaceManifest, ResolvedWorkspace } from "@/types.ts";
+import { type CliOptions, flattenResolved, scopeManifest } from "@/shared.ts";
+import type { ResolvedWorkspace, WorkspaceManifest } from "@/types.ts";
 import { walkDirectoryTree } from "@/walk.ts";
 
 export interface PathResult {
