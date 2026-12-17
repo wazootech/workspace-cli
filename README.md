@@ -230,6 +230,52 @@ workspace is validated as a Git repository containing `workspace.json`.
 `--workspace <name>` scopes operations to repositories owned by that child
 workspace. Names must be unique across both arrays in each manifest.
 
+### Shell shortcuts
+
+Use `cd "$(wspace path workspace-cli)"` to jump to a checkout by name.
+For folders you visit often, you can also save their paths in your shell.
+These examples assume the manifest above lives in `~/dev/acme`.
+Adjust the paths to match your checkout. Use a short variable like `pw` for
+a folder with a hyphen, such as `platform-workspace`.
+
+**PowerShell** — Add to `$PROFILE`. Use `cd $root` or `cd $pw`.
+
+```powershell
+$root = Join-Path $HOME "dev/acme"
+$pw = Join-Path $root "workspaces/platform-workspace"
+```
+
+**Bash or Zsh** — Add to `~/.bashrc` or `~/.zshrc`. Use `cd "$root"` or
+`cd "$pw"`. For a Windows drive, use `/c/Users/...` in Git Bash or
+`/mnt/c/Users/...` in WSL.
+
+```bash
+root="$HOME/dev/acme"
+pw="$root/workspaces/platform-workspace"
+```
+
+**Fish** — Add to `~/.config/fish/config.fish`. Use `cd $root` or `cd $pw`.
+
+```fish
+set -g root "$HOME/dev/acme"
+set -g pw "$root/workspaces/platform-workspace"
+```
+
+**Nushell** — Add to `config.nu`. Use `cd $env.ws_root` or `cd $env.ws_pw`.
+
+```nu
+$env.ws_root = ($env.HOME | path join dev acme)
+$env.ws_pw = ($env.ws_root | path join workspaces platform-workspace)
+```
+
+**Command Prompt** — Run these macros in each new session. Type `root` or
+`pw` to switch directories, even across drives.
+
+```bat
+doskey root=cd /d "%USERPROFILE%\dev\acme"
+doskey pw=cd /d "%USERPROFILE%\dev\acme\workspaces\platform-workspace"
+```
+
 ## Local names and collisions
 
 An ordinary repository's local checkout directory is always
