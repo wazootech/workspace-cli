@@ -14,9 +14,9 @@ import {
   readTextFile,
   removePath,
   runProcess,
-  walkDirectoryTree,
   writeTextFile,
 } from "@/runtime.ts";
+import { walkDirectoryTree } from "@/walk.ts";
 
 test("runProcess captures stdout and a zero exit code", async () => {
   const result = await runProcess("git", ["--version"]);

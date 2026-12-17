@@ -105,8 +105,9 @@ in manifest order.
   Run `wspace install <name>` after adding the entry to clone it.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
-- `wspace path <query> [--json]` — print one directory's absolute path, for
-  `cd "$(wspace path workspace-cli)"`. When exactly one checkout that the
+- `wspace path <query> [--json] [--workspace <name>]` — print one directory's absolute path, for
+  `cd "$(wspace path workspace-cli)"`. Use `--workspace` to search only the named
+  sub-workspace. An unknown workspace exits `1`. When exactly one checkout that the
   manifest declares, as a repository or a sub-workspace (at any depth), is named
   exactly `<query>`, it wins over every other match, such as a worktree folder of
   the same name. A checkout is a directory with a `.git` entry. Otherwise
