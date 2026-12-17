@@ -1,11 +1,11 @@
 ---
 name: wspace
-description: 'Drive multi-repo Wazoo development: isolate tasks in Git worktrees, refresh default baselines safely, validate with native CI, and open PRs. For goal-oriented runs — "keep iterating", "clear the backlog", "drive this autonomously", "goal mode", "run the loop" — drive the goal loop across many wayfinder tickets, filing blockers as new tickets and stopping only at deploy/publish or HITL boundaries. Use when launching an agent session in the Wazoo workspace, creating a feature worktree, checking baseline health, running any wspace command, or pushing a goal to completion.'
+description: 'Drive multi-repo workspace development: isolate tasks in Git worktrees, refresh default baselines safely, validate with native CI, and open PRs. For goal-oriented runs — "keep iterating", "clear the backlog", "drive this autonomously", "goal mode", "run the loop" — drive the goal loop across many wayfinder tickets, filing blockers as new tickets and stopping only at deploy/publish or HITL boundaries. Use when launching an agent session in a workspace, creating a feature worktree, checking baseline health, running any wspace command, or pushing a goal to completion.'
 ---
 
 # `wspace` workspace skill
 
-Drive multi-repo development in the Wazoo workspace: discover state in one round
+Drive multi-repo development in a workspace: discover state in one round
 trip, isolate each task in a Git worktree, validate with native commands, and
 land a PR. The goal is fewer tool calls and less context per session.
 
