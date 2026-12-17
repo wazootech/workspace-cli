@@ -80,6 +80,15 @@ jobs:
           esac
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+  binaries:
+    needs: publish
+    if: needs.publish.outputs.published != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      version: v${{ needs.publish.outputs.published }}
+
   # A job of its own, so "Re-run failed jobs" repeats the check. Within the job
   # above, a second run would find the version on npm and skip it.
   verify:

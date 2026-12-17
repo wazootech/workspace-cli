@@ -376,6 +376,7 @@ uses `git`, which is slower.
 
 ### Standalone binaries
 
+After each new npm publish, the release workflow builds standalone binaries.
 Download a binary and its SHA-256 checksum from
 [GitHub Releases](https://github.com/wazootech/workspace-cli/releases).
 You need Git to manage repositories. The binary runs without a JavaScript runtime.
