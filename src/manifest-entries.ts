@@ -17,6 +17,33 @@ function resolveEntry(
   }
 }
 
+function entryMetadata(
+  entry: Record<string, unknown>,
+  at: string,
+): Pick<RepositoryEntry, "description" | "tags"> {
+  const { description } = entry;
+  if (description !== undefined && typeof description !== "string") {
+    throw new Error(`${at}: "description" must be a string when present.`);
+  }
+  const metadata: Pick<RepositoryEntry, "description" | "tags"> = {};
+  if (description !== undefined) metadata.description = description;
+  if (entry.tags !== undefined) {
+    if (
+      !Array.isArray(entry.tags) ||
+      !entry.tags.every(
+        (tag) =>
+          typeof tag === "string" && tag.trim() !== "" && !tag.includes(","),
+      )
+    ) {
+      throw new Error(
+        `${at}: "tags" must be an array of non-empty strings without commas.`,
+      );
+    }
+    metadata.tags = entry.tags.map((tag) => tag.trim());
+  }
+  return metadata;
+}
+
 function normalizeEntry(
   entry: RawRepositoryEntry,
   context: WorkspaceContext,
@@ -25,11 +52,7 @@ function normalizeEntry(
   if (typeof entry === "string") {
     return resolveEntry(context, entry, at);
   }
-  const { description } = entry;
-  if (description !== undefined && typeof description !== "string") {
-    throw new Error(`${at}: "description" must be a string when present.`);
-  }
-  const metadata = description === undefined ? {} : { description };
+  const metadata = entryMetadata(entry, at);
   const name = typeof entry.name === "string" ? entry.name : "";
   if (entry.owner === undefined) {
     return {

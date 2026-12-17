@@ -13,6 +13,7 @@ export interface CliOptions {
   dryRun: boolean;
   positional: string[];
   workspace?: string;
+  tags?: string[];
   asWorkspace?: boolean;
   /** sweep: also delete origin/<branch> after a proven merge. */
   deleteRemote?: boolean;

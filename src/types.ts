@@ -74,6 +74,7 @@ export interface RepoStatus {
   name: string;
   path: string;
   description?: string;
+  tags?: string[];
   branch?: string;
   defaultBranch?: string;
   upstream?: string;
@@ -99,6 +100,7 @@ export interface RepositoryEntry {
   name: string;
   /** Optional manifest description displayed by check. */
   description?: string;
+  tags?: string[];
   /** Clone URL. Any Git host; shorthand entries expand to GitHub-style HTTPS. */
   url: string;
   /** Absolute path resolved from the owning workspace's root (set in the resolved view). */

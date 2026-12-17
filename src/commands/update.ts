@@ -12,11 +12,11 @@ export async function run(
   g: GitRunner,
 ): Promise<number> {
   const scoped = scopeManifest(opts, manifest);
-  // Scoped runs (`--workspace <name>`) leave the root out: update only what
+  // Scoped runs leave the root out: update only what
   // was asked for, so the root is not fetched/fast-forwarded out of scope.
   const rows = await runUpdate(g, scoped, paths, {
     dryRun: opts.dryRun,
-    includeRoot: opts.workspace === undefined,
+    includeRoot: opts.workspace === undefined && !opts.tags,
   });
   printRows(rows, opts.json);
   return 0;

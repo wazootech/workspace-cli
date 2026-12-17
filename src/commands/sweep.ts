@@ -18,7 +18,7 @@ export async function run(
     deleteRemote: opts.deleteRemote,
     force: opts.force,
     // Scoped runs leave the root out: sweep only what was asked for.
-    includeRoot: opts.workspace === undefined,
+    includeRoot: opts.workspace === undefined && !opts.tags,
     // Squash- and rebase-merged PRs leave nothing a local proof can see; ask
     // GitHub unless the caller opted out.
     gh: opts.offline ? undefined : new SystemGit("gh"),
