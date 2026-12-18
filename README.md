@@ -406,7 +406,46 @@ On Windows, `wspace` reads local repository state by starting Git for Windows'
 `PATH`. A restricted `--allow-run` list can add that path; without it `wspace`
 uses `git`, which is slower.
 
-Or build a binary with no runtime dependencies, which needs Bun:
+### Standalone binaries
+
+After each new npm publish, the release workflow builds standalone binaries.
+Download a binary and its SHA-256 checksum from
+[GitHub Releases](https://github.com/wazootech/workspace-cli/releases).
+You need Git to manage repositories. The binary runs without a JavaScript runtime.
+
+On Linux (glibc) or macOS, choose your asset:
+
+| Platform | x64                | ARM64                |
+| -------- | ------------------ | -------------------- |
+| Linux    | `wspace-linux-x64` | `wspace-linux-arm64` |
+| macOS    | `wspace-macos-x64` | `wspace-macos-arm64` |
+
+With the GitHub CLI, replace the asset name below with yours:
+
+```sh
+asset=wspace-linux-x64
+gh release download -R wazootech/workspace-cli -p "$asset" -p "$asset.sha256" &&
+  shasum -a 256 -c "$asset.sha256" &&
+  install -m 755 "$asset" /usr/local/bin/wspace
+```
+
+Choose a writable directory on your `PATH` if you cannot write to `/usr/local/bin`.
+
+On Windows x64, run in PowerShell from a directory on your `PATH`:
+
+```powershell
+$asset = "wspace-windows-x64.exe"
+gh release download -R wazootech/workspace-cli -p $asset -p "$asset.sha256"
+if ($LASTEXITCODE) { throw "Download failed" }
+if ((Get-FileHash $asset).Hash -ne (Get-Content "$asset.sha256").Split(" ")[0]) {
+  throw "Checksum mismatch"
+}
+Rename-Item $asset wspace.exe
+```
+
+To pin a version, pass its tag after `gh release download`.
+
+To build from source with Bun:
 
 ```sh
 bun run build
