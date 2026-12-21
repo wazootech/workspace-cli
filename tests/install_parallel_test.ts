@@ -14,16 +14,17 @@ const manifest = { repositories: names.map((name) => ({ name, url: name })) };
 test("install validates parallel flags before touching the workspace", () => {
   assert.equal(parseCliArgs(["i", "--parallel"]).forks, 4);
   assert.equal(parseCliArgs(["install", "--parallel", "--forks=12"]).forks, 12);
-  for (const value of [
-    "0",
-    "-1",
-    "1.1",
-    "2x",
-    "1e2",
-    "+2",
-    "9007199254740992",
-    "",
-  ]) {
+  for (const value of ["+2", "02", "2.0"]) {
+    assert.equal(
+      parseCliArgs(["install", "--parallel", "--forks", value]).forks,
+      2,
+    );
+  }
+  assert.equal(
+    parseCliArgs(["install", "--parallel", "--forks=1e2"]).forks,
+    100,
+  );
+  for (const value of ["0", "-1", "1.1", "2x", "9007199254740992", ""]) {
     assert.throws(
       () => parseCliArgs(["install", "--parallel", "--forks", value]),
       /positive integer/,

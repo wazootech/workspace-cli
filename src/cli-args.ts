@@ -44,10 +44,11 @@ function parseForks(
     throw new Error("--parallel and --forks require install");
   if (!parallel) throw new Error("--forks requires --parallel");
   if (value === undefined) return 4;
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+  const forks = Number(value);
+  if (!Number.isSafeInteger(forks) || forks <= 0) {
     throw new Error("--forks requires a positive integer");
   }
-  return Number(value);
+  return forks;
 }
 
 /** parseCliArgs validates command-line options before running a command. */
