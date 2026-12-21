@@ -98,11 +98,12 @@ export interface WorkspaceContext {
 }
 
 /** RepositoryEntry describes a checkout and its source, if any. */
-export type RepositoryEntry = Checkout &
-  ({ local: true; url?: never } | { local?: never; url: string });
-
-interface Checkout {
+export interface RepositoryEntry {
   name: string;
+  /** Local checkouts have no clone URL and skip upstream checks. */
+  local?: true;
+  /** Required unless local is true. */
+  url?: string;
   /** Optional manifest description displayed by check. */
   description?: string;
   tags?: string[];

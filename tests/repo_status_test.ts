@@ -152,3 +152,21 @@ test("check and update detect untracked files hidden by git config", async () =>
     await removeTempDir(dir);
   }
 });
+
+test("local inspection skips tracking and respects ignoreUntracked", async (t) => {
+  const dir = await makeTempDir();
+  t.after(() => removeTempDir(dir));
+  const work = await makeRepoWithMain(dir, "a");
+  await writeFile(join(work, "draft"), "untracked");
+  const runner = counting();
+  const row = await repoStatus(runner, { name: "a", url: "u" }, work, {
+    local: true,
+    ignoreUntracked: true,
+  });
+  assert.equal(row.state, "CLEAN");
+  assert.equal(row.upstream, undefined);
+  assert.deepEqual(
+    runner.calls.map((args) => args.find((arg) => !arg.startsWith("-"))),
+    ["status"],
+  );
+});

@@ -73,7 +73,7 @@ async function cloneMissing(
       }
       continue;
     }
-    if (repository.local) {
+    if (repository.local || !repository.url) {
       rows.push({
         name: repository.name,
         state: "MISSING",
