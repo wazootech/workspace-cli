@@ -38,6 +38,7 @@ function parseTags(command: string, values: string[]): string[] | undefined {
 export function parseCliArgs(args: string[]): CliOptions {
   const parsed = parseArgs(args, {
     boolean: [
+      "local",
       "help",
       "json",
       "stale",
@@ -77,7 +78,26 @@ export function parseCliArgs(args: string[]): CliOptions {
     usage();
     throw new Error(`Unknown or missing command: ${positional[0] ?? "(none)"}`);
   }
+  if (parsed.local) {
+    if (!["add", "init"].includes(command))
+      throw new Error("--local requires add or init");
+    if (
+      parsed.create ||
+      [
+        parsed.url,
+        parsed.visibility,
+        parsed.owner,
+        parsed.host,
+        parsed.name,
+      ].some((value) => value !== undefined)
+    ) {
+      throw new Error(
+        "--local takes positional names and cannot be combined with --name, --url, --create, --visibility, --owner or --host",
+      );
+    }
+  }
   return {
+    local: parsed.local,
     command,
     subcommand: positional[1],
     manifestPath: parsed.manifest,

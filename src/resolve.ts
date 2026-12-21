@@ -36,7 +36,7 @@ function normalizeHost(host: string = DEFAULT_HOST): string {
 export function resolveRepository(
   workspace: WorkspaceContext,
   repository: string | Repository,
-): RepositoryEntry {
+): RepositoryEntry & { url: string } {
   const repo =
     typeof repository === "string" ? parseRepository(repository) : repository;
 

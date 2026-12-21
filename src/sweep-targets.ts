@@ -26,10 +26,12 @@ export function sweepTargets(
   paths: ManifestPaths,
   includeRoot: boolean,
 ): SweepTarget[] {
-  const targets = repositories.map((repository) => ({
-    name: repository.name,
-    path: resolveRepositoryPath(repository, paths),
-  }));
+  const targets = repositories
+    .filter((repository) => !repository.local)
+    .map((repository) => ({
+      name: repository.name,
+      path: resolveRepositoryPath(repository, paths),
+    }));
   if (includeRoot) targets.unshift({ name: ROOT_LABEL, path: paths.root });
   return targets;
 }

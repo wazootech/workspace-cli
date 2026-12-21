@@ -43,7 +43,7 @@ async function cloneMissing(
   for (const repository of repositories) {
     const repoPath = resolveRepositoryPath(repository, paths);
     let cleared = false;
-    if (force) {
+    if (force && !repository.local) {
       const clearance = await clearBlockingPath(
         repository.name,
         repoPath,
@@ -73,10 +73,13 @@ async function cloneMissing(
       }
       continue;
     }
-    if (!repository.url) {
-      throw new Error(
-        `Repository "${repository.name}" is missing its clone url`,
-      );
+    if (repository.local) {
+      rows.push({
+        name: repository.name,
+        state: "MISSING",
+        detail: `Local checkout missing at ${repoPath}. No remote to clone from.`,
+      });
+      continue;
     }
     if (dryRun) {
       rows.push({ name: repository.name, state: "WOULD_CLONE" });
@@ -134,7 +137,7 @@ export async function run(
   printRows(rows, opts.json);
 
   const failed = rows.some(isBadInstallRow);
-  if (!failed && !opts.dryRun) {
+  if (!failed && rows.some((row) => row.state === "CLONED")) {
     console.error(
       `NOTE: Fresh clones do not contain files listed in .gitignore.\nRequired setup steps may include:\n  - Running npm install / deno install / pip install etc. in each repo\n  - Copying local credentials or .env files into the checkout manually\n  - Any repo-specific setup documented in each repo's README`,
     );

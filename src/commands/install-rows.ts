@@ -4,6 +4,7 @@ export type InstallRow = { name: string; state: string; detail?: string };
 
 export function isBadInstallRow(row: InstallRow): boolean {
   return (
+    row.state === "MISSING" ||
     row.state === "CLONE_FAILED" ||
     row.state === "PATH_BLOCKED" ||
     row.state === "INVALID" ||

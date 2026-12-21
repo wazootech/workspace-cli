@@ -20,6 +20,11 @@ const REPO_NAME_REGEX = /^[a-zA-Z0-9._-]+$/;
  * consecutive hyphens, max 39 characters.
  */
 export function validateOwnerSegment(owner: string | undefined): string {
+  if (owner === undefined) {
+    throw new Error(
+      "Invalid repository owner. Set owner in workspace.json, use owner/name, or run wspace add with --url or --local.",
+    );
+  }
   if (typeof owner !== "string" || owner === "") {
     throw new Error(`Invalid repository owner: '${owner}'`);
   }

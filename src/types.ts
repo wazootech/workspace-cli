@@ -6,6 +6,7 @@ export type UpdateAction =
   | { kind: "INVALID"; name: string; detail?: string }
   | {
       kind:
+        | "SKIP_LOCAL"
         | "SKIP_DIRTY"
         | "SKIP_FEATURE"
         | "SKIP_NO_DEFAULT"
@@ -96,13 +97,15 @@ export interface WorkspaceContext {
   owner?: string;
 }
 
-export interface RepositoryEntry {
+/** RepositoryEntry describes a checkout and its source, if any. */
+export type RepositoryEntry = Checkout &
+  ({ local: true; url?: never } | { local?: never; url: string });
+
+interface Checkout {
   name: string;
   /** Optional manifest description displayed by check. */
   description?: string;
   tags?: string[];
-  /** Clone URL. Any Git host; shorthand entries expand to GitHub-style HTTPS. */
-  url: string;
   /** Absolute path resolved from the owning workspace's root (set in the resolved view). */
   resolvedPath?: string;
   /** Name of the sub-workspace this repo belongs to (set in resolved view). */

@@ -88,7 +88,10 @@ export async function repoStatus(
   const base = { name: repository.name, path: repoPath };
   // Callers that already inspected (e.g. the workspace root, whose git-ness
   // gates inclusion) pass the inspection through so it is computed once.
-  inspection ??= await inspectRepo(g, repoPath, inspectOpts);
+  inspection ??= await inspectRepo(g, repoPath, {
+    ...inspectOpts,
+    local: repository.local,
+  });
 
   if (!inspection.exists) {
     return { ...base, state: "MISSING" };
@@ -112,6 +115,8 @@ export async function repoStatus(
 
   try {
     const { branch, defaultBranch: defaultBr, dirty } = inspection;
+    if (repository.local)
+      return { ...base, branch, state: dirty ? "DIRTY" : "CLEAN" };
     const tracking = await trackingState(g, repoPath, inspection);
     const classified = classifyState({
       dirty,

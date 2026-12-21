@@ -4,10 +4,10 @@ export function usage(): void {
 
 Usage:
   wspace check [--json] [--workspace <name>] [--tags <list>] [--strict]
-  wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]
+  wspace init [--local] [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]
   wspace install [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]
   wspace i [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]  (alias for install)
-  wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>] [--dry-run]
+  wspace add [<name>] [--local] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>] [--dry-run]
   wspace remove <repo> [--dry-run]
   wspace path <query> [--json] [--workspace <name>]
   wspace update [--json] [--workspace <name>] [--tags <list>] [--dry-run]
@@ -20,6 +20,7 @@ Options:
   --manifest <path>   Manifest path override (default: auto-detected by walking
                         up from cwd for workspace.json)
   --host <host>       init: hostname for shorthand expansion (default: github.com)
+  --local             init/add: register local checkouts without a remote
   --owner <owner>     init: owner for shorthand entries
   --url <url>         add: explicit clone URL (writes an object entry)
   --name <n>          add: local name when using --url (defaults to URL basename)
