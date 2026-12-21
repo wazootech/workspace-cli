@@ -117,6 +117,12 @@ export interface RepositoryEntry {
   error?: string;
 }
 
+/** RemoteRepositoryEntry describes a repository with a required clone URL. */
+export interface RemoteRepositoryEntry extends RepositoryEntry {
+  url: string;
+  local?: never;
+}
+
 /** A workspace manifest: the config document the wspace CLI reads. */
 export interface WorkspaceManifest {
   schemaVersion?: number;

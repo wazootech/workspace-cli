@@ -1,4 +1,4 @@
-import type { RepositoryEntry, WorkspaceContext } from "./types.ts";
+import type { RemoteRepositoryEntry, WorkspaceContext } from "./types.ts";
 import { validateOwnerSegment, validateRepositoryName } from "./names.ts";
 
 export const DEFAULT_HOST = "https://github.com";
@@ -30,13 +30,12 @@ function normalizeHost(host: string = DEFAULT_HOST): string {
 }
 
 /**
- * Resolve a repository string or object against a workspace context,
- * producing a fully typed RepositoryEntry with name and URL.
+ * resolveRepository expands a shorthand or explicit URL into a remote entry.
  */
 export function resolveRepository(
   workspace: WorkspaceContext,
   repository: string | Repository,
-): RepositoryEntry & { url: string } {
+): RemoteRepositoryEntry {
   const repo =
     typeof repository === "string" ? parseRepository(repository) : repository;
 
