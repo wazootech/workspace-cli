@@ -113,7 +113,9 @@ async function visit(g: GitRunner, root: string, dir: string): Promise<Visit> {
 }
 
 function list(root: string, paths: string[]): string {
+  // Sorted, because the order a directory is read in differs between systems.
   const named = paths
+    .toSorted()
     .slice(0, NAMED)
     .map((path) => relative(root, path).replaceAll(SEPARATOR, "/"));
   const more = paths.length - named.length;
