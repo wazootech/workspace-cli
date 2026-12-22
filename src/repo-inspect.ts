@@ -74,10 +74,11 @@ export async function inspectRepo(
   }
 
   const statusRead = checkoutStatus(g, repoPath, opts);
-  const [status, { name: defaultBranchName, unambiguous }] = await Promise.all([
+  const [status, defaultBranch] = await Promise.all([
     statusRead,
     checkoutDefaultBranch(g, repoPath, statusRead),
   ]);
+  const defaultBranchName = defaultBranch?.name;
   const defaultBranchCheckedOutInWorktree =
     defaultBranchName !== undefined &&
     status.branch !== defaultBranchName &&
@@ -88,7 +89,7 @@ export async function inspectRepo(
     isGit: true,
     branch: status.branch,
     defaultBranch: defaultBranchName,
-    unambiguousOriginRef: unambiguous
+    unambiguousOriginRef: defaultBranch?.unambiguous
       ? `refs/remotes/origin/${defaultBranchName}`
       : undefined,
     upstream: status.upstream,
