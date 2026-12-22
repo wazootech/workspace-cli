@@ -40,6 +40,8 @@ export type SweepAction =
         | "SKIP_DIRTY"
         | "SKIP_LOCKED"
         | "SKIP_UNREADABLE"
+        | "SKIP_NESTED_REPO"
+        | "SKIP_OUTSIDE_LINK"
         | "SKIP_DETACHED"
         | "SKIP_DEFAULT"
         | "SKIP_NO_DEFAULT"

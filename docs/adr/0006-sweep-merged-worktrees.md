@@ -306,3 +306,33 @@ decision 6.
 
 Rejected: also deleting a remote commit that is merely contained in the default
 branch, which a branch name newly reused for other work is too.
+
+## Amendment (2026-12): a nested repository holds the worktree
+
+`sweep` deleted Git repositories inside a merged worktree, with commits that
+existed nowhere else
+([#272](https://github.com/wazootech/workspace-cli/issues/272)). `git status`
+leaves out ignored content, and manifest checkouts sit in ignored folders.
+
+- **A worktree that holds another repository is kept** (`SKIP_NESTED_REPO`), and
+  the row names it. A repository is a directory with a `.git` entry of any kind,
+  or an untracked one with `HEAD`, `objects` and `refs` (a bare repository). It
+  is not opened to see whether it was pushed: stashes, ignored files and
+  unfinished work would be lost all the same.
+- **`--force` does not override it.** `--force` speaks for the worktree and its
+  branch, not for another repository.
+- **Every directory is searched**, `node_modules` included, so none is missed
+  without saying so. A directory that cannot be read holds the worktree
+  (`SKIP_UNREADABLE`). The search comes last, so only a worktree about to be
+  removed pays for it.
+- **Links are not followed.** Removing a worktree removes a symbolic link, not
+  its target. Git for Windows, however, empties the directory a junction points
+  to, so on Windows a link with an absolute target, as every junction has, holds
+  the worktree when it leads to a directory outside it (`SKIP_OUTSIDE_LINK`).
+- **Submodules are left to git**, which refuses to remove a worktree that has
+  one. With `--force` they are removed as before, unpushed commits included.
+
+Rejected: listing ignored paths with git, which still leaves the ignored trees to
+be searched, and skipping `node_modules`, which would miss a repository there.
+
+A repository created between the search and `git worktree remove` is not noticed.

@@ -3,6 +3,7 @@ import type { ManifestPaths } from "./manifest-paths.ts";
 import { mapConcurrent, REPOSITORY_CONCURRENCY } from "./pool.ts";
 import { deleteJudged } from "./sweep-delete.ts";
 import { worktreeHold } from "./sweep-gates.ts";
+import { nestedRepositoryHold } from "./sweep-nested.ts";
 import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
 import { linkedWorktrees, sweepTargets } from "./sweep-targets.ts";
@@ -14,7 +15,7 @@ export interface SweepOptions {
   /** Also delete `origin/<branch>`. Off by default: a sweep must never
    * silently delete remote refs. */
   deleteRemote?: boolean;
-  /** Override both safety gates, including for a branch with no work yet. */
+  /** Override the merge and clean-tree gates, even for a branch with no work. */
   force?: boolean;
   /** Omit the workspace root when scoping to a sub-workspace. */
   includeRoot?: boolean;
@@ -43,12 +44,8 @@ async function sweepWorktree(
   const branch = entry.branch;
 
   if (!branch) {
-    return {
-      kind: "SKIP_DETACHED",
-      name,
-      worktree: entry.path,
-      detail: "no branch to prove",
-    };
+    const detail = "no branch to prove";
+    return { kind: "SKIP_DETACHED", name, worktree: entry.path, detail };
   }
   // Narrowed to a definite branch, so every row below carries a branch name.
   const base = { name, branch, worktree: entry.path };
@@ -70,6 +67,10 @@ async function sweepWorktree(
   }
   const detail =
     verdict.kind === "MERGED" ? verdict.detail : `forced (${verdict.detail})`;
+
+  // Last, because it reads the whole tree: only a doomed worktree pays for it.
+  const nested = await nestedRepositoryHold(g, entry.path);
+  if (nested) return { ...nested, ...base };
 
   if (opts.dryRun) {
     return { kind: "WOULD_REMOVE", ...base, detail };
