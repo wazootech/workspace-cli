@@ -12,6 +12,14 @@ export function isBadInstallRow(row: InstallRow): boolean {
   );
 }
 
+/**
+ * stopsInstall reports whether a row ends the install before child workspaces
+ * are visited. A missing local checkout does not: nothing else depends on it.
+ */
+export function stopsInstall(row: InstallRow): boolean {
+  return isBadInstallRow(row) && row.state !== "MISSING";
+}
+
 export async function workspaceManifestMissing(
   repository: { name: string; isWorkspace?: boolean; error?: string },
   repoPath: string,

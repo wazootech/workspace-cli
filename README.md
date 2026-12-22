@@ -268,9 +268,12 @@ configured checkout directory and ignores the workspace owner. Omit
 `url`, `owner` and `host` on the entry. Names must still be unique.
 
 `check` reports a local checkout as `CLEAN` if it has no uncommitted changes.
-Untracked files count as changes. A missing checkout makes both `check` and
-`install` fail. Restore it manually. There is no remote to clone from.
-`update` and `sweep` skip local entries.
+Untracked files count as changes. A missing checkout is
+`MISSING`: restore it manually, because there is no remote to clone from.
+`install` still installs everything else, child workspaces included, and then
+exits `1`, as `check` does. `update` skips local entries. `sweep` never removes
+one, even with `--force`: a local entry that is a linked worktree of another
+repository reports `SKIP_LOCAL`.
 
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object

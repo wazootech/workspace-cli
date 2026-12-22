@@ -122,25 +122,37 @@
         {
           "required": [
             "url"
-          ]
+          ],
+          "properties": {
+            "url": {
+              "minLength": 1
+            },
+            "owner": false,
+            "local": false
+          }
         },
         {
           "required": [
             "owner"
-          ]
+          ],
+          "properties": {
+            "url": {
+              "const": ""
+            },
+            "local": false
+          }
         },
         {
           "required": [
             "local"
-          ]
+          ],
+          "properties": {
+            "url": false,
+            "owner": false,
+            "host": false
+          }
         }
-      ],
-      "not": {
-        "required": [
-          "local",
-          "host"
-        ]
-      }
+      ]
     }
   }
 }
