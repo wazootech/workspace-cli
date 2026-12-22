@@ -158,3 +158,24 @@ test("update counts from origin when the upstream is elsewhere", () =>
       { kind: "SKIP_AHEAD", name: "a", detail: "1 ahead, 0 behind" },
     ]);
   }));
+
+test("check rejects a local upstream named origin/main", () =>
+  inClone(async (work, dir) => {
+    await git(work, "branch", "origin/main");
+    await git(work, "config", "branch.main.remote", ".");
+    await git(work, "config", "branch.main.merge", "refs/heads/origin/main");
+    await advanceMain(dir, "a");
+    await git(work, "fetch", "origin");
+    const row = await repoStatus(g, manifest.repositories[0], work);
+    assert.deepEqual([row.state, row.upstream], ["UNKNOWN", "./origin/main"]);
+  }));
+
+test("update fetches origin even when main tracks a fork", () =>
+  inClone(async (work, dir) => {
+    await trackFork(work, dir);
+    const seed = join(dir, "a-seed");
+    await git(seed, "push", join(dir, "a.git"), "main");
+    const rows = await runUpdate(g, manifest, pathsFor(dir), only);
+    assert.deepEqual(rows, [{ kind: "FAST_FORWARD", name: "a", commits: 1 }]);
+    assert.equal(await sha(work, "HEAD"), await sha(seed, "HEAD"));
+  }));

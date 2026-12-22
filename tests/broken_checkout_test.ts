@@ -117,7 +117,7 @@ for (const [name, damage] of DAMAGE) {
       for (const force of [false, true]) {
         const options = { ...only, force, deleteRemote: true };
         assert.deepEqual(await runSweep(g, manifest, paths, options), [
-          { kind: "SKIP_NO_DEFAULT", name: "a", detail: "no origin/HEAD" },
+          { kind: "SKIP_UNREADABLE", name: "a", detail: REJECTED_GIT_DIR },
         ]);
       }
       assert.equal(await pathExists(worktree), true);
@@ -183,6 +183,14 @@ test("a broken pointer file still reports git's own message", () =>
     assert.match(own.stderr, /^fatal: /);
     const [row] = await collectStatus(g, manifest, paths, only);
     assert.deepEqual([row.state, row.detail], ["ERROR", own.stderr]);
+    assert.deepEqual(await runSweep(g, manifest, paths, only), [
+      { kind: "SKIP_UNREADABLE", name: "a", detail: REJECTED_GIT_DIR },
+    ]);
+  }));
+
+test("sweep distinguishes a readable checkout without an origin default", () =>
+  inNest(async ({ work, paths }) => {
+    await git(work, "remote", "remove", "origin");
     assert.deepEqual(await runSweep(g, manifest, paths, only), [
       { kind: "SKIP_NO_DEFAULT", name: "a", detail: "no origin/HEAD" },
     ]);
