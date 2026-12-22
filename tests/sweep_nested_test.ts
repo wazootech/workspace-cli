@@ -130,6 +130,12 @@ test("a bare repository is kept unless its files are tracked", () =>
     await writeFile(join(fixture.wt, "[f]/x.git/HEAD"), "ref: refs/heads/m\n");
     await commitFile(fixture.wt, "fixture.txt");
     await git(fixture.wt, "push", "origin", "HEAD:main");
+    // An ignored object may be the only copy of a commit.
+    const object = join(fixture.wt, "[f]/x.git/objects/ig");
+    await mkdir(object);
+    await writeFile(join(object, "commit"), "");
+    await assertHeld(fixture, "[f]/x.git", "[f]/x.git/objects/ig/commit");
+    await rename(object, join(fixture.dir, "moved-object"));
     await assertSwept(fixture);
   }));
 
@@ -195,6 +201,26 @@ test("a link out of the worktree never costs what it points to", () =>
     const copy = await readFile(join(outside, "only-copy.txt"), "utf8");
     assert.equal(copy, "only-copy.txt\n");
   }));
+
+test(
+  "a junction that leaves through another link holds the worktree",
+  { skip: !isWindows() },
+  (t) =>
+    withWorktree(async ({ dir, wt }) => {
+      await mkdir(join(dir, "outside", "sub"), { recursive: true });
+      await mkdir(join(wt, "ig"));
+      try {
+        await symlink("../../outside", join(wt, "ig", "rel"), "dir");
+      } catch {
+        return t.skip("Windows does not let this user make symbolic links");
+      }
+      const through = join(wt, "ig", "rel", "sub");
+      await symlink(through, join(wt, "ig", "chain"), "junction");
+      const hold = await nestedRepositoryHold(g, wt);
+      assert.equal(hold?.kind, "SKIP_OUTSIDE_LINK");
+      assert.match(hold.detail, /: ig\/chain;/);
+    }),
+);
 
 test("a folder that cannot be read holds the worktree", async () => {
   const gone = join(dirname(import.meta.dirname ?? "."), "no-such-directory");

@@ -316,7 +316,7 @@ leaves out ignored content, and manifest checkouts sit in ignored folders.
 
 - **A worktree that holds another repository is kept** (`SKIP_NESTED_REPO`), and
   the row names it. A repository is a directory with a `.git` entry of any kind,
-  or an untracked one with `HEAD`, `objects` and `refs` (a bare repository). It
+  or a bare repository (`HEAD`, `objects`, `refs`) with any file git does not track. It
   is not opened to see whether it was pushed: stashes, ignored files and
   unfinished work would be lost all the same.
 - **`--force` does not override it.** `--force` speaks for the worktree and its

@@ -196,12 +196,7 @@ export async function isInsideDirectory(
   root: string,
   path: string,
 ): Promise<boolean> {
-  return isBelow(await realpath(root), await realpath(path));
-}
-
-/** Whether `path` is `root` or under it, by their names alone. */
-function isBelow(root: string, path: string): boolean {
-  const from = relative(root, path);
+  const from = relative(await realpath(root), await realpath(path));
   return !isAbsolute(from) && !/^\.\.(?:[\\/]|$)/.test(from);
 }
 
@@ -209,15 +204,14 @@ function isBelow(root: string, path: string): boolean {
  * junctionLeaves says whether a link may be a junction to a directory outside
  * `root`. Windows reports junctions as links, but a junction's target is always
  * absolute. False for a relative link, a broken one and one to a file. Rejects
- * when the target cannot be read.
+ * when the target cannot be read. The target is resolved in full, because a name
+ * inside `root` can pass through another link that leaves it.
  */
 export async function junctionLeaves(
   link: string,
   root: string,
 ): Promise<boolean> {
-  const target = await readlink(link);
-  // A name inside the root is enough: a link further along it is seen itself.
-  if (!isAbsolute(target) || isBelow(root, target)) return false;
+  if (!isAbsolute(await readlink(link))) return false;
   try {
     if (!(await stat(link)).isDirectory()) return false;
   } catch (error) {

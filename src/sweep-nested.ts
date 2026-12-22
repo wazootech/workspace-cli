@@ -55,15 +55,21 @@ async function isSubmodule(
   }
 }
 
-/** Whether git tracks a bare repository's files, as it does for a fixture. */
+/**
+ * Whether git tracks everything in a bare repository, as it does for a fixture.
+ * One untracked or ignored file in it may be a commit that is only there.
+ */
 async function isTracked(
   g: GitRunner,
   root: string,
   dir: string,
 ): Promise<boolean> {
-  const head = relative(root, join(dir, "HEAD")).replaceAll(SEPARATOR, "/");
-  const args = ["--literal-pathspecs", "ls-files", "--error-unmatch", "--"];
-  return (await g.run([...args, head], root)).code === 0;
+  const path = relative(root, dir).replaceAll(SEPARATOR, "/");
+  const list = ["--literal-pathspecs", "ls-files"];
+  const tracked = [...list, "--error-unmatch", "--", `${path}/HEAD`];
+  if ((await g.run(tracked, root)).code !== 0) return false;
+  const others = await g.run([...list, "--others", "--", path], root);
+  return others.code === 0 && others.stdout === "" && others.stderr === "";
 }
 
 async function isNestedRepository(
@@ -114,8 +120,8 @@ async function visit(g: GitRunner, root: string, dir: string): Promise<Visit> {
 
 function list(root: string, paths: string[]): string {
   // Sorted, because the order a directory is read in differs between systems.
-  const named = paths
-    .toSorted()
+  const named = [...paths]
+    .sort()
     .slice(0, NAMED)
     .map((path) => relative(root, path).replaceAll(SEPARATOR, "/"));
   const more = paths.length - named.length;
