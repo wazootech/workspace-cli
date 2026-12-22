@@ -129,7 +129,7 @@ export async function hasDefaultBranchWorktree(
 }
 
 export async function fetch(g: GitRunner, cwd: string): Promise<boolean> {
-  return (await g.run(["fetch", "--prune"], cwd)).code === 0;
+  return (await g.run(["fetch", "--prune", "origin"], cwd)).code === 0;
 }
 
 export async function fastForwardMerge(

@@ -5,7 +5,11 @@ import {
   type WorktreeEntry,
   worktreeList,
 } from "./git.ts";
-import { skipsGitDir } from "./git-dir.ts";
+import {
+  REJECTED_GIT_DIR,
+  resolvesGitDir,
+  isOrdinaryGitDir,
+} from "./git-dir.ts";
 import { type ManifestPaths, resolveRepositoryPath } from "./manifest-paths.ts";
 import { pathExists } from "./runtime.ts";
 import { type RepositoryEntry, ROOT_LABEL } from "./types.ts";
@@ -36,9 +40,14 @@ export function sweepTargets(
   return targets;
 }
 
+interface SweepSkip {
+  kind: "SKIP_UNREADABLE" | "SKIP_NO_DEFAULT";
+  detail: string;
+}
+
 /** What a sweep needs to know about one checkout before judging worktrees. */
 export interface LinkedWorktrees {
-  defaultBranch?: string;
+  defaultBranch: string;
   /** Linked worktrees only: the checkout itself is never a candidate. */
   candidates: WorktreeEntry[];
 }
@@ -52,15 +61,18 @@ export interface LinkedWorktrees {
 export async function linkedWorktrees(
   g: GitRunner,
   repoPath: string,
-): Promise<LinkedWorktrees | undefined> {
-  if (!(await pathExists(join(repoPath, ".git")))) return undefined;
+): Promise<LinkedWorktrees | SweepSkip | undefined> {
+  const gitDir = join(repoPath, ".git");
+  if (!(await pathExists(gitDir))) return undefined;
   // A broken checkout stays in the report, with no default branch to sweep
   // against and none of the enclosing repository's worktrees.
-  if (await skipsGitDir(g, repoPath)) return { candidates: [] };
+  if (!(await isOrdinaryGitDir(gitDir)) && !(await resolvesGitDir(g, repoPath)))
+    return { kind: "SKIP_UNREADABLE", detail: REJECTED_GIT_DIR };
   const [name, worktrees] = await Promise.all([
     defaultBranch(g, repoPath),
     worktreeList(g, repoPath),
   ]);
+  if (!name) return { kind: "SKIP_NO_DEFAULT", detail: "no origin/HEAD" };
   // The first entry is the main worktree, the canonical checkout itself.
   return { defaultBranch: name, candidates: worktrees.slice(1) };
 }

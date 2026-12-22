@@ -57,12 +57,16 @@ export function classifyState(input: ClassifyInput): {
 async function trackingState(
   g: GitRunner,
   repoPath: string,
-  { branch, upstream, aheadBehind }: RepoInspection,
+  { branch, upstream, aheadBehind, unambiguousOriginRef }: RepoInspection,
 ): Promise<
   Pick<ClassifyInput, "upstream" | "upstreamRefExists" | "aheadBehind">
 > {
   if (!branch) return {};
-  if (aheadBehind && upstream === `origin/${branch}`) {
+  if (
+    aheadBehind &&
+    upstream === `origin/${branch}` &&
+    unambiguousOriginRef === `refs/remotes/${upstream}`
+  ) {
     return { upstream, upstreamRefExists: true, aheadBehind };
   }
   const configured = await configuredUpstream(g, repoPath, branch);

@@ -104,11 +104,9 @@ async function sweepRepo(
 ): Promise<SweepAction[]> {
   const found = await linkedWorktrees(g, repoPath);
   if (!found) return [];
+  if ("kind" in found) return [{ name, ...found }];
 
   const { defaultBranch: defaultBranchName, candidates } = found;
-  if (!defaultBranchName) {
-    return [{ kind: "SKIP_NO_DEFAULT", name, detail: "no origin/HEAD" }];
-  }
   if (candidates.length === 0) return [];
 
   // A dry run must not touch the network; a real run needs fresh refs to
