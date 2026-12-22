@@ -86,12 +86,20 @@ in manifest order.
   one-time scaffold for an empty directory: writes a fresh `workspace.json`
   (schema v4) with optional host/owner and seeded shorthand entries, and creates
   the standard `repos/` directory. Fails closed if any manifest already exists.
-- `wspace install [<repo...>]` — clone missing repositories from the manifest
+- `wspace install [<repo...>] [--parallel [--forks <N>]]` — clone missing repositories from the manifest
   (or only a specified subset of repos). Prints a warning that fresh clones lack
   gitignored files and repo-specific setup. A path that exists but is not a Git
   repository reports `PATH_BLOCKED`; `--force` clears it first, but only when it
   is an empty directory (or a tree of empty directories). `--force --dry-run`
   previews with `WOULD_CLEAR`.
+  By default, clones run one at a time. Use `wspace install --parallel` for up
+  to four at once. Set a different limit with `wspace install --parallel --forks 8`.
+  The limit must be a positive integer. Each pass finishes before child
+  workspaces are discovered. Results stay in manifest order.
+  A blocked path does not stop other clones. In either mode, a checkout
+  conflict discovered on a later pass exits with code 2.
+  If a parallel clone fails, active tasks finish and queued entries report
+  `SKIPPED`. Use `--dry-run` to preview all selected entries without cloning.
 - `wspace add [<name>] [--local] [--url <url>] [--name <n>] [--as-workspace] [--create]
 [--visibility <public|private>] [--dry-run]`
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or

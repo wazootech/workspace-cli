@@ -34,12 +34,37 @@ function parseTags(command: string, values: string[]): string[] | undefined {
   return tags;
 }
 
+function parseForks(
+  command: string,
+  parallel: boolean,
+  value?: string,
+): number | undefined {
+  if (!parallel && value === undefined) return undefined;
+  if (command !== "install")
+    throw new Error("--parallel and --forks require install");
+  if (!parallel) throw new Error("--forks requires --parallel");
+  if (value === undefined) return 4;
+  const forks = Number(value);
+  if (!Number.isSafeInteger(forks) || forks <= 0) {
+    throw new Error("--forks requires a positive integer");
+  }
+  return forks;
+}
+
 /** parseCliArgs validates command-line options before running a command. */
 export function parseCliArgs(args: string[]): CliOptions {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg.startsWith("--parallel="))
+      throw new Error(
+        "--parallel takes no value. Use --forks <N> with --parallel.",
+      );
+  }
   const parsed = parseArgs(args, {
     boolean: [
       "local",
       "help",
+      "parallel",
       "json",
       "stale",
       "dry-run",
@@ -54,6 +79,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     collect: ["tags"],
     string: [
       "tags",
+      "forks",
       "manifest",
       "workspace",
       "host",
@@ -111,6 +137,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     dryRun: parsed["dry-run"] ?? false,
     positional: positional.slice(1),
     workspace: parsed.workspace,
+    forks: parseForks(command, parsed.parallel, parsed.forks),
     tags: parseTags(command, parsed.tags),
     asWorkspace: parsed["as-workspace"] ?? false,
     deleteRemote: parsed["delete-remote"] ?? false,

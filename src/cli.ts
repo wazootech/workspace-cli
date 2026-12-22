@@ -1,3 +1,4 @@
+import type { ResolvedWorkspace } from "@/types.ts";
 import { SystemGit } from "@/git.ts";
 import { CliHelp, parseCliArgs } from "@/cli-args.ts";
 import {
@@ -51,17 +52,7 @@ export async function run(args: string[]): Promise<number> {
   // whatever is currently on disk.
   const resolvedTree = await resolveWorkspaceTree(manifest, manifestPath);
 
-  // Detect conflicts.
-  const conflicts = detectConflicts(resolvedTree);
-  if (conflicts.length > 0) {
-    console.error("ERROR: Duplicate repository checkouts across workspaces:");
-    for (const c of conflicts) {
-      console.error(
-        `  "${c.repoName}" at ${c.path} claimed by: ${c.claimedBy.join(", ")}`,
-      );
-    }
-    return 2;
-  }
+  if (reportConflicts(resolvedTree)) return 2;
 
   const paths = manifestPaths(manifest, manifestPath);
   switch (opts.command) {
@@ -84,7 +75,7 @@ export async function run(args: string[]): Promise<number> {
     case "check":
       return await checkCmd.run(opts, resolvedManifest, paths, g);
     case "install":
-      return await installConverged(opts, manifest, manifestPath, g);
+      return await installConverged(opts, resolvedTree, manifestPath, g);
     case "update":
       return await updateCmd.run(opts, resolvedManifest, paths, g);
     case "sweep":
@@ -94,13 +85,28 @@ export async function run(args: string[]): Promise<number> {
   }
 }
 
+function reportConflicts(resolvedTree: ResolvedWorkspace): boolean {
+  const conflicts = detectConflicts(resolvedTree);
+  if (conflicts.length > 0) {
+    console.error("ERROR: Duplicate repository checkouts across workspaces:");
+    for (const c of conflicts) {
+      console.error(
+        `  "${c.repoName}" at ${c.path} claimed by: ${c.claimedBy.join(", ")}`,
+      );
+    }
+    return true;
+  }
+  return false;
+}
+
 async function installConverged(
   opts: CliOptions,
-  rootManifest: Awaited<ReturnType<typeof loadManifest>>,
+  initialTree: ResolvedWorkspace,
   manifestPath: string,
   g: SystemGit,
 ): Promise<number> {
-  let tree = await resolveWorkspaceTree(rootManifest, manifestPath);
+  const rootManifest = initialTree.root;
+  let tree = initialTree;
   let code = await installCmd.run(
     opts,
     flattenResolved(tree, rootManifest),
@@ -111,6 +117,7 @@ async function installConverged(
 
   for (let pass = 0; pass < 32; pass++) {
     const next = await resolveWorkspaceTree(rootManifest, manifestPath);
+    if (reportConflicts(next)) return 2;
     if (next.repositories.length === tree.repositories.length) return code;
     tree = next;
     code = await installCmd.run(

@@ -5,8 +5,8 @@ export function usage(): void {
 Usage:
   wspace check [--json] [--workspace <name>] [--tags <list>] [--strict]
   wspace init [--local] [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]
-  wspace install [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]
-  wspace i [<repo...>] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]  (alias for install)
+  wspace install [<repo...>] [--parallel [--forks <N>]] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]
+  wspace i [<repo...>] [--parallel [--forks <N>]] [--json] [--workspace <name>] [--tags <list>] [--dry-run] [--force]  (alias for install)
   wspace add [<name>] [--local] [--url <url>] [--name <n>] [--as-workspace] [--create] [--visibility <public|private>] [--dry-run]
   wspace remove <repo> [--dry-run]
   wspace path <query> [--json] [--workspace <name>]
@@ -29,6 +29,8 @@ Options:
   --json              Machine-readable output
   --dry-run           Preview write operations; changes nothing on disk or on a remote
   --workspace <name>  Scope command to a specific sub-workspace (by name)
+  --parallel          install: clone up to four repositories at once
+  --forks <N>         install: set the parallel clone limit (positive integer)
   --tags <list>       Require all comma-separated tags (repeatable)
   --delete-remote     sweep: also delete origin/<branch> (default: keep remotes)
   --force             sweep: override the merge-proof and clean-tree gates;

@@ -15,6 +15,8 @@ export interface CliOptions {
   positional: string[];
   workspace?: string;
   tags?: string[];
+  /** Maximum concurrent installs. Omitted for sequential installs. */
+  forks?: number;
   asWorkspace?: boolean;
   /** sweep: also delete origin/<branch> after a proven merge. */
   deleteRemote?: boolean;
