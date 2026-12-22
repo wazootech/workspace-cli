@@ -156,12 +156,19 @@ in manifest order.
   a fast-forward or merge-commit branch whose reflog is disabled or expired.
   `SKIP_LOCKED` is a locked worktree, and `SKIP_UNREADABLE` one whose
   cleanliness git cannot tell, such as a broken index, a missing directory or a
-  directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
-  `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_DETACHED`,
+  directory it cannot open. `SKIP_NESTED_REPO` is a worktree that holds another
+  Git repository, even in an ignored folder such as `repos/`, and names it. Move
+  or delete that repository first. On Windows, `SKIP_OUTSIDE_LINK` is one with a
+  junction (or absolute link) to a directory outside it, because Git for Windows
+  empties the directory a junction points to. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
+  `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_NESTED_REPO`,
+  `SKIP_OUTSIDE_LINK`, `SKIP_LOCAL`, `SKIP_DETACHED`,
   `SKIP_DEFAULT`, `SKIP_MOVED`, `SKIP_REMOTE_UNPROVEN`) are reported rather than
   fatal, so the exit code is non-zero only when a mutation actually broke;
   `--strict` promotes refusals too. `--force` overrides the merge-proof and
-  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A worktree
+  clean-tree gates, including `SKIP_NO_WORK`, but never a lock, a local entry, a nested
+  repository or an outside link. Submodules are the exception: `--force` deletes
+  them with any unpushed commits and uncommitted work. A worktree
   without its own `.git` entry is `SKIP_UNREADABLE` even with `--force`,
   because git may report the enclosing repository's status. A directory is
   purged only after git began removing it and could not finish; when git refuses,
