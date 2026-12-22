@@ -96,7 +96,9 @@ in manifest order.
   to four at once. Set a different limit with `wspace install --parallel --forks 8`.
   The limit must be a positive integer. Each pass finishes before child
   workspaces are discovered. Results stay in manifest order.
-  On a parallel install error, active tasks finish and queued entries report
+  A blocked path does not stop other clones. In either mode, a checkout
+  conflict discovered on a later pass exits with code 2.
+  If a parallel clone fails, active tasks finish and queued entries report
   `SKIPPED`. Use `--dry-run` to preview all selected entries without cloning.
 - `wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create]
 [--visibility <public|private>] [--dry-run]`

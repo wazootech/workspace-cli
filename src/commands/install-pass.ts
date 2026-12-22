@@ -8,7 +8,6 @@ import { makeDirectory, pathExists } from "@/runtime.ts";
 import type { RepositoryEntry, WorkspaceManifest } from "@/types.ts";
 import {
   type InstallRow,
-  isBadInstallRow,
   workspaceManifestMissing,
 } from "@/commands/install-rows.ts";
 import { clearBlockingPath } from "@/commands/install-force.ts";
@@ -57,8 +56,7 @@ export async function cloneMissing(
         };
       const repoPath = resolveRepositoryPath(repository, paths);
       const row = await installOne(g, repository, repoPath, { dryRun, force });
-      if (forks !== undefined && !dryRun && isBadInstallRow(row))
-        stopped = true;
+      if (forks !== undefined && row.state === "CLONE_FAILED") stopped = true;
       return row;
     },
     forks ?? 1,

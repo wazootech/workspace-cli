@@ -12,6 +12,10 @@ const names = ["a", "b", "c", "d", "e", "f"];
 const manifest = { repositories: names.map((name) => ({ name, url: name })) };
 
 test("install validates parallel flags before touching the workspace", () => {
+  assert.throws(
+    () => parseCliArgs(["install", "--parallel=8"]),
+    /use --forks/i,
+  );
   assert.equal(parseCliArgs(["i", "--parallel"]).forks, 4);
   assert.equal(parseCliArgs(["install", "--parallel", "--forks=12"]).forks, 12);
   for (const value of ["+2", "02", "2.0"]) {
@@ -86,6 +90,20 @@ test("install bounds active clones and preserves manifest order", async (t) => {
   }
 });
 
+test("a blocked path does not stop queued parallel clones", async (t) => {
+  const root = await makeTempDir();
+  t.after(() => removeTempDir(root));
+  await writeFile(join(root, "a"), "blocked");
+  const { git, seen } = scriptedGit();
+  const rows = await cloneMissing(git, manifest, pathsFor(root), {
+    ...parseCliArgs(["install", "--parallel", "--forks", "1"]),
+    targets: [],
+  });
+  assert.equal(rows[0].state, "PATH_BLOCKED");
+  assert.deepEqual(seen.finished, names.slice(1));
+  assert.ok(rows.slice(1).every((row) => row.state === "CLONED"));
+});
+
 test("parallel failures drain active clones and skip queued work; sequential installs continue", async (t) => {
   const root = await makeTempDir();
   t.after(() => removeTempDir(root));
@@ -127,7 +145,7 @@ test("parallel dry run honors targets without starting git or creating directori
   await assert.rejects(readFile(dir), { code: "ENOENT" });
 });
 
-async function installChild(root: string, conflict = false) {
+async function installChild(root: string, conflict = false, parallel = true) {
   const source = join(root, "source");
   const child = join(root, "child");
   for (const dir of [source, child]) {
@@ -152,16 +170,22 @@ async function installChild(root: string, conflict = false) {
       workspaces: [{ name: "team", url: child }],
     }),
   );
-  return runCli(["i", "--parallel", "--forks", "2", "--manifest", file]);
+  return runCli([
+    "i",
+    ...(parallel ? ["--parallel", "--forks", "2"] : []),
+    "--manifest",
+    file,
+  ]);
 }
 
-test("parallel install rejects checkout conflicts discovered on a later pass", async (t) => {
-  const root = await makeTempDir();
-  t.after(() => removeTempDir(root));
-  const result = await installChild(root, true);
-  assert.equal(result.code, 2, result.stderr);
-  assert.match(result.stderr, /Duplicate repository checkouts/);
-});
+for (const parallel of [true, false])
+  test(`${parallel ? "parallel" : "sequential"} install rejects checkout conflicts discovered on a later pass`, async (t) => {
+    const root = await makeTempDir();
+    t.after(() => removeTempDir(root));
+    const result = await installChild(root, true, parallel);
+    assert.equal(result.code, 2, result.stderr);
+    assert.match(result.stderr, /Duplicate repository checkouts/);
+  });
 
 test("parallel install discovers a child manifest after the first pass", async (t) => {
   const root = await makeTempDir();

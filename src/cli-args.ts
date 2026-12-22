@@ -53,6 +53,13 @@ function parseForks(
 
 /** parseCliArgs validates command-line options before running a command. */
 export function parseCliArgs(args: string[]): CliOptions {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg.startsWith("--parallel="))
+      throw new Error(
+        "--parallel takes no value. Use --forks <N> with --parallel.",
+      );
+  }
   const parsed = parseArgs(args, {
     boolean: [
       "help",
