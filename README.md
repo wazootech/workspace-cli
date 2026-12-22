@@ -41,7 +41,7 @@
   repository is dirty, diverged, missing, or otherwise out of sync.
   `FEATURE_CLEAN` and `UNMANAGED` stray warnings also exit `0`.
   `wspace check --strict` treats every stray as a failure.
-- A checkout on its default branch is `CLEAN` when the working tree is clean
+- A remote checkout on its default branch is `CLEAN` when the working tree is clean
   and the branch matches its upstream. A local commit changes `DIRTY` to
   `DIVERGED` (`N ahead, 0 behind`), and the check still exits `1`. To get back to
   `CLEAN`, push and merge the work into the remote default branch, then run
@@ -82,7 +82,7 @@ in manifest order.
   and `update` leaves it alone (`INVALID`). So is one whose `.git` directory git
   does not accept (for example with `HEAD` missing), where git would otherwise
   answer for an enclosing repository; `sweep` removes nothing for it.
-- `wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
+- `wspace init [--local] [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
   one-time scaffold for an empty directory: writes a fresh `workspace.json`
   (schema v4) with optional host/owner and seeded shorthand entries, and creates
   the standard `repos/` directory. Fails closed if any manifest already exists.
@@ -100,7 +100,7 @@ in manifest order.
   conflict discovered on a later pass exits with code 2.
   If a parallel clone fails, active tasks finish and queued entries report
   `SKIPPED`. Use `--dry-run` to preview all selected entries without cloning.
-- `wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create]
+- `wspace add [<name>] [--local] [--url <url>] [--name <n>] [--as-workspace] [--create]
 [--visibility <public|private>] [--dry-run]`
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or
   an object entry via `--url` (name defaults to the URL basename, overridable
@@ -110,7 +110,8 @@ in manifest order.
   by default). `--dry-run` prints `WOULD_ADD` without writing the manifest.
   With `--create`, the preview still runs `git ls-remote` and prints
   `WOULD_CREATE_REMOTE` for a missing repository without calling `gh`.
-  Run `wspace install <name>` after adding the entry to clone it.
+  Use `--local` for a checkout without a remote. For remote entries, run
+  `wspace install <name>` to clone the repository.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
 - `wspace path <query> [--json] [--workspace <name>]` — print one directory's absolute path, for
@@ -161,12 +162,13 @@ in manifest order.
   junction (or absolute link) to a directory outside it, because Git for Windows
   empties the directory a junction points to. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
   `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_NESTED_REPO`,
-  `SKIP_OUTSIDE_LINK`, `SKIP_DETACHED`,
+  `SKIP_OUTSIDE_LINK`, `SKIP_LOCAL`, `SKIP_DETACHED`,
   `SKIP_DEFAULT`, `SKIP_MOVED`, `SKIP_REMOTE_UNPROVEN`) are reported rather than
   fatal, so the exit code is non-zero only when a mutation actually broke;
   `--strict` promotes refusals too. `--force` overrides the merge-proof and
-  clean-tree gates, including `SKIP_NO_WORK`, but never a lock, a nested
-  repository or an outside link. A worktree
+  clean-tree gates, including `SKIP_NO_WORK`, but never a lock, a local entry, a nested
+  repository or an outside link. Submodules are the exception: `--force` deletes
+  them with any unpushed commits and uncommitted work. A worktree
   without its own `.git` entry is `SKIP_UNREADABLE` even with `--force`,
   because git may report the enclosing repository's status. A directory is
   purged only after git began removing it and could not finish; when git refuses,
@@ -238,7 +240,7 @@ root and unmanaged checkouts.
 A manifest keeps ordinary repositories and workspace repositories in separate
 arrays. Workspace checkouts live in `workspacesDirectory` when it is set;
 otherwise they share `repositoriesDir` with ordinary repositories. Both arrays
-accept the same shorthand and object entry forms. A `workspaces` entry is cloned
+accept the same shorthand and object entry forms. A `workspaces` entry lives
 at `<workspacesDirectory>/<name>` (or `<repositoriesDir>/<name>` when unset) and
 must contain a valid `workspace.json` manifest. Child repository checkouts use
 that manifest's `repositoriesDir`, which defaults to `repos/`.
@@ -257,6 +259,28 @@ that manifest's `repositoriesDir`, which defaults to `repos/`.
 Schema v4 accepts `repositoriesDir` as an optional alias for
 `repositoriesDirectory`. If both keys are set, `repositoriesDir` takes
 precedence. If neither is set, checkouts go under `repos`.
+
+To manage checkouts without a remote, use `--local` with `init` or `add`.
+
+```sh
+wspace init --local notes
+git init repos/notes
+git init repos/tools
+wspace add tools --local
+wspace check
+```
+
+Each entry looks like `{ "name": "notes", "local": true }`. It uses the
+configured checkout directory and ignores the workspace owner. Omit
+`url`, `owner` and `host` on the entry. Names must still be unique.
+
+`check` reports a local checkout as `CLEAN` if it has no uncommitted changes.
+Untracked files count as changes. A missing checkout is
+`MISSING`: restore it manually, because there is no remote to clone from.
+`install` still installs everything else, child workspaces included, and then
+exits `1`, as `check` does. `update` skips local entries. `sweep` never removes
+one, even with `--force`: a local entry that is a linked worktree of another
+repository reports `SKIP_LOCAL`.
 
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object

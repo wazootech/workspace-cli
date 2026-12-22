@@ -1,4 +1,5 @@
 import { parseArgs } from "@std/cli/parse-args";
+import { parseForks, parseLocal, parseTags } from "@/cli-flags.ts";
 import type { CliOptions } from "@/cli-options.ts";
 import { usage } from "@/usage.ts";
 
@@ -22,35 +23,6 @@ const COMMAND_ALIASES: Record<string, string> = {
 /** CliHelp signals a successful help request. */
 export class CliHelp extends Error {}
 
-function parseTags(command: string, values: string[]): string[] | undefined {
-  if (!values.length) return undefined;
-  if (!["check", "install", "update", "sweep"].includes(command)) {
-    throw new Error(`--tags is not supported by ${command}`);
-  }
-  const tags = values.flatMap((value) =>
-    value.split(",").map((tag) => tag.trim()),
-  );
-  if (tags.includes("")) throw new Error("--tags requires non-empty tags");
-  return tags;
-}
-
-function parseForks(
-  command: string,
-  parallel: boolean,
-  value?: string,
-): number | undefined {
-  if (!parallel && value === undefined) return undefined;
-  if (command !== "install")
-    throw new Error("--parallel and --forks require install");
-  if (!parallel) throw new Error("--forks requires --parallel");
-  if (value === undefined) return 4;
-  const forks = Number(value);
-  if (!Number.isSafeInteger(forks) || forks <= 0) {
-    throw new Error("--forks requires a positive integer");
-  }
-  return forks;
-}
-
 /** parseCliArgs validates command-line options before running a command. */
 export function parseCliArgs(args: string[]): CliOptions {
   for (const arg of args) {
@@ -62,6 +34,7 @@ export function parseCliArgs(args: string[]): CliOptions {
   }
   const parsed = parseArgs(args, {
     boolean: [
+      "local",
       "help",
       "parallel",
       "json",
@@ -104,6 +77,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     throw new Error(`Unknown or missing command: ${positional[0] ?? "(none)"}`);
   }
   return {
+    local: parseLocal(command, parsed),
     command,
     subcommand: positional[1],
     manifestPath: parsed.manifest,

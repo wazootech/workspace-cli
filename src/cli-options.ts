@@ -5,6 +5,7 @@ export interface CliOptions {
   manifestPath?: string;
   host?: string;
   owner?: string;
+  local?: boolean;
   url?: string;
   name?: string;
   visibility?: string;

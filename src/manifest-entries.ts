@@ -54,6 +54,17 @@ function normalizeEntry(
   }
   const metadata = entryMetadata(entry, at);
   const name = typeof entry.name === "string" ? entry.name : "";
+  if (entry.local !== undefined) {
+    if (
+      entry.local !== true ||
+      ["owner", "url", "host", "path"].some((key) => key in entry)
+    ) {
+      throw new Error(
+        `${at}: use "local": true without owner, url, host or path.`,
+      );
+    }
+    return { name, local: true, ...metadata };
+  }
   if (entry.owner === undefined) {
     return {
       name,

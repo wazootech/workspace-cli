@@ -6,6 +6,7 @@ export type UpdateAction =
   | { kind: "INVALID"; name: string; detail?: string }
   | {
       kind:
+        | "SKIP_LOCAL"
         | "SKIP_DIRTY"
         | "SKIP_FEATURE"
         | "SKIP_NO_DEFAULT"
@@ -44,6 +45,7 @@ export type SweepAction =
         | "SKIP_OUTSIDE_LINK"
         | "SKIP_DETACHED"
         | "SKIP_DEFAULT"
+        | "SKIP_LOCAL"
         | "SKIP_NO_DEFAULT"
         | "SKIP_MOVED"
         | "SKIP_REMOTE_UNPROVEN"
@@ -98,13 +100,16 @@ export interface WorkspaceContext {
   owner?: string;
 }
 
+/** RepositoryEntry describes a checkout and its source, if any. */
 export interface RepositoryEntry {
   name: string;
+  /** Local checkouts have no clone URL and skip upstream checks. */
+  local?: true;
+  /** Required unless local is true. */
+  url?: string;
   /** Optional manifest description displayed by check. */
   description?: string;
   tags?: string[];
-  /** Clone URL. Any Git host; shorthand entries expand to GitHub-style HTTPS. */
-  url: string;
   /** Absolute path resolved from the owning workspace's root (set in the resolved view). */
   resolvedPath?: string;
   /** Name of the sub-workspace this repo belongs to (set in resolved view). */
@@ -113,6 +118,12 @@ export interface RepositoryEntry {
   isWorkspace?: boolean;
   /** Why this workspace entry could not be resolved (set in resolved view). */
   error?: string;
+}
+
+/** RemoteRepositoryEntry describes a repository with a required clone URL. */
+export interface RemoteRepositoryEntry extends RepositoryEntry {
+  url: string;
+  local?: never;
 }
 
 /** A workspace manifest: the config document the wspace CLI reads. */

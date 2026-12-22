@@ -69,9 +69,9 @@ async function installOne(
   repoPath: string,
   { dryRun, force }: Pick<CliOptions, "dryRun" | "force">,
 ): Promise<InstallRow> {
-  const { name, url } = repository;
+  const { name, url, local } = repository;
   let cleared = false;
-  if (force) {
+  if (force && !local) {
     const clearance = await clearBlockingPath(name, repoPath, dryRun);
     if (clearance.kind === "row") return clearance.row;
     cleared = clearance.kind === "cleared";
@@ -87,7 +87,13 @@ async function installOne(
       detail: "Path exists but is not a Git repository",
     };
   }
-  if (!url) throw new Error(`Repository "${name}" is missing its clone url`);
+  if (local || !url) {
+    return {
+      name,
+      state: "MISSING",
+      detail: `Local checkout missing at ${repoPath}. No remote to clone from.`,
+    };
+  }
   if (dryRun) return { name, state: "WOULD_CLONE" };
   const result = await clone(g, url, repoPath);
   if (result.code !== 0) {

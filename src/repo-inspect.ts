@@ -31,6 +31,7 @@ export interface RepoInspection {
  * workspace contents rather than a signal of user work.
  */
 export interface InspectOptions {
+  local?: boolean;
   ignoreUntracked?: boolean;
 }
 
@@ -74,7 +75,7 @@ export async function inspectRepo(
   const statusRead = checkoutStatus(g, repoPath, opts);
   const [status, defaultBranchName] = await Promise.all([
     statusRead,
-    checkoutDefaultBranch(g, repoPath, statusRead),
+    opts.local ? undefined : checkoutDefaultBranch(g, repoPath, statusRead),
   ]);
   const defaultBranchCheckedOutInWorktree =
     defaultBranchName !== undefined &&

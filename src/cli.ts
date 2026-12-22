@@ -107,26 +107,29 @@ async function installConverged(
 ): Promise<number> {
   const rootManifest = initialTree.root;
   let tree = initialTree;
-  let code = await installCmd.run(
+  const first = await installCmd.installPass(
     opts,
     flattenResolved(tree, rootManifest),
     manifestPaths(rootManifest, manifestPath),
     g,
   );
-  if (code !== 0 || opts.dryRun || opts.positional.length > 0) return code;
+  let { code } = first;
+  if (first.stop || opts.dryRun || opts.positional.length > 0) return code;
 
-  for (let pass = 0; pass < 32; pass++) {
+  for (let attempt = 0; attempt < 32; attempt++) {
     const next = await resolveWorkspaceTree(rootManifest, manifestPath);
     if (reportConflicts(next)) return 2;
     if (next.repositories.length === tree.repositories.length) return code;
     tree = next;
-    code = await installCmd.run(
+    const pass = await installCmd.installPass(
       opts,
       flattenResolved(tree, rootManifest),
       manifestPaths(rootManifest, manifestPath),
       g,
     );
-    if (code !== 0) return code;
+    // A missing local checkout still fails the install, once the rest is done.
+    code = Math.max(code, pass.code);
+    if (pass.stop) return code;
   }
   throw new Error(
     "Workspace resolution did not converge after 32 install passes",

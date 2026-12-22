@@ -34,7 +34,9 @@ export async function run(opts: CliOptions): Promise<number> {
 
   const doc: RawManifest = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    repositories: opts.positional,
+    repositories: opts.local
+      ? opts.positional.map((name) => ({ name, local: true }))
+      : opts.positional,
   };
   if (opts.host !== undefined) {
     doc.host = opts.host;
@@ -62,7 +64,7 @@ export async function run(opts: CliOptions): Promise<number> {
 
   console.log(`Created ${target} (schema v${CURRENT_SCHEMA_VERSION})`);
   console.log("Created repos/");
-  if (opts.positional.length > 0) {
+  if (!opts.local && opts.positional.length > 0) {
     console.log("Next: run `wspace install` to clone the listed repositories.");
   }
   return 0;

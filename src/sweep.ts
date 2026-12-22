@@ -3,6 +3,7 @@ import type { ManifestPaths } from "./manifest-paths.ts";
 import { mapConcurrent, REPOSITORY_CONCURRENCY } from "./pool.ts";
 import { deleteJudged } from "./sweep-delete.ts";
 import { worktreeHold } from "./sweep-gates.ts";
+import { isLocalEntry, localGitDirs } from "./sweep-local.ts";
 import { nestedRepositoryHold } from "./sweep-nested.ts";
 import type { SweepAction } from "./types.ts";
 import type { RepositoryEntry } from "./types.ts";
@@ -24,13 +25,21 @@ export interface SweepOptions {
    * PR was squash- or rebase-merged. Omit it to prove merges offline only.
    */
   gh?: GitRunner;
+  /**
+   * Entries whose `local` checkouts must be kept. Defaults to the manifest being
+   * swept; pass the whole one when sweeping a part of it.
+   */
+  registered?: RepositoryEntry[];
 }
 
 /** The options every per-worktree step reads, defaults applied. */
 type ResolvedOptions = Required<
   Pick<SweepOptions, "dryRun" | "force" | "deleteRemote">
 > &
-  Pick<SweepOptions, "gh">;
+  Pick<SweepOptions, "gh"> & {
+    /** The git directories of the registered local checkouts. */
+    localDirs: Set<string>;
+  };
 
 async function sweepWorktree(
   g: GitRunner,
@@ -111,6 +120,12 @@ async function sweepRepo(
   const baseline = await resolveBaseline(g, repoPath, defaultBranchName);
   const rows: SweepAction[] = [];
   for (const entry of candidates) {
+    const { branch, path: worktree } = entry;
+    if (await isLocalEntry(g, worktree, opts.localDirs)) {
+      const detail = "registered as a local entry";
+      rows.push({ kind: "SKIP_LOCAL", name, branch, worktree, detail });
+      continue;
+    }
     if (entry.branch === defaultBranchName) {
       // A default branch checked out in a linked worktree is never a target:
       // deleting it would rewrite the checkout update fast-forwards.
@@ -148,9 +163,11 @@ export async function runSweep(
     force = false,
     includeRoot = true,
     gh,
+    registered = manifest.repositories,
   }: SweepOptions = {},
 ): Promise<SweepAction[]> {
-  const opts: ResolvedOptions = { dryRun, force, deleteRemote, gh };
+  const localDirs = await localGitDirs(g, registered, paths);
+  const opts: ResolvedOptions = { dryRun, force, deleteRemote, gh, localDirs };
 
   // A dry run only reads, so repositories can be judged side by side. A real
   // run deletes worktrees and branches, so it takes one repository at a time.

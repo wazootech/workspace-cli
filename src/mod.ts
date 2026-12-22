@@ -18,6 +18,7 @@ export {
 } from "./status.ts";
 export type { ClassifyInput } from "./status.ts";
 export type {
+  RemoteRepositoryEntry,
   RepositoryEntry,
   RepoState,
   RepoStatus,

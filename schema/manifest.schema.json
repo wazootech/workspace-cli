@@ -86,6 +86,10 @@
           "type": "string",
           "description": "Local checkout label (a single path segment under repositoriesDir or workspacesDirectory): no slashes or path traversal. Unique within its own workspace's checkout directory; the same name may appear in different workspaces since their checkouts resolve to different paths."
         },
+        "local": {
+          "const": true,
+          "description": "Manage a checkout on disk without a remote."
+        },
         "tags": {
           "type": "array",
           "items": {
@@ -114,16 +118,39 @@
           "description": "Hostname override for this entry's owner expansion: https://<host>/<owner>/<name>. Hostname only - no protocol or slashes."
         }
       },
-      "anyOf": [
+      "oneOf": [
         {
           "required": [
             "url"
-          ]
+          ],
+          "properties": {
+            "url": {
+              "minLength": 1
+            },
+            "owner": false,
+            "local": false
+          }
         },
         {
           "required": [
             "owner"
-          ]
+          ],
+          "properties": {
+            "url": {
+              "const": ""
+            },
+            "local": false
+          }
+        },
+        {
+          "required": [
+            "local"
+          ],
+          "properties": {
+            "url": false,
+            "owner": false,
+            "host": false
+          }
         }
       ]
     }

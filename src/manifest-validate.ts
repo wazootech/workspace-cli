@@ -11,7 +11,7 @@ export function validateSafeName(name: string, _contextName = "Name"): void {
 }
 
 function requiredEntryMessage(repository: unknown): string {
-  return `Repository entries are either bare strings or { "name", "url" }: ${JSON.stringify(
+  return `Repository entries are either bare strings or objects with name and one of url, owner or local: true: ${JSON.stringify(
     repository,
   )}`;
 }
@@ -43,7 +43,10 @@ export function validateManifest(manifest: WorkspaceManifest): void {
     ["workspaces", manifest.workspaces ?? []],
   ] as const) {
     for (const repository of entries) {
-      if (!repository.name || !repository.url) {
+      if (
+        !repository.name ||
+        (repository.local ? "url" in repository : !repository.url)
+      ) {
         throw new Error(requiredEntryMessage(repository));
       }
       registerName(
