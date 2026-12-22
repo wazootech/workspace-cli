@@ -53,20 +53,23 @@ checkable condition before the next begins.
    and `worktrees/` contents never mark it dirty, and `--workspace` scoped runs
    leave it out. `(workspace root)` is always the first row of `wspace check`
    and `wspace update` output; managed repos follow in manifest order.
-2. **Isolate the task.** Create a worktree for the feature:
+1. **Isolate the task.** Create a worktree for the feature:
    `git worktree add <path> -b <feature>`. Never edit `repos/<repo>` directly;
    work inside `worktrees/<repo>/<feature>/`. Sync local credentials with manual
    secrets setup when the repo needs them.
-3. **Implement.** Make the change inside the worktree. Commit one logical change
-   at a time; do not stack unrelated work.
-4. **Validate with commands, not deliberation.** Run the repo's native check
-   suite — `deno task ci`, `npm run precommit`, or the documented equivalent. Do
-   not reason about whether checks pass; run them. Format before staging and
-   keep line endings as LF.
-5. **Push and open a PR.** Push the branch and create the PR from inside the
-   worktree. Watch the workflow to completion; do not merge while it is pending
-   or failing.
-6. **Clean up.** After merge, run `wspace sweep --dry-run` to preview, then
+1. **Implement.** Make the change in the worktree. Leave it unstaged.
+1. **Pre-commit gate.** Before staging, run the repository's formatter,
+   linter, and unit tests. Keep line endings as LF. For example, in this
+   repository run `bun run fmt`, `bun run lint`, and `bun run test`.
+   Fix any failures and rerun the checks until all three pass.
+1. **Commit.** Review the diff, then stage and commit one logical change.
+   Leave unrelated changes out.
+1. **Validate the commit.** Run the repository's full CI suite, such as
+   `bun run ci`. If it fails, return to the pre-commit gate for each fix
+   and rerun the full suite before pushing.
+1. **Push and open a PR.** Push the branch and create the PR from the
+   worktree. Wait for CI to pass before merging.
+1. **Clean up.** After merge, run `wspace sweep --dry-run` to preview, then
    `wspace sweep` (add `--delete-remote` to drop `origin/<branch>`). It removes
    every merged linked worktree workspace-wide, including squash- and
    rebase-merged PRs (proven through `gh`; pass `--offline` to skip that), and
@@ -74,7 +77,7 @@ checkable condition before the next begins.
    (`Filename too long`). A branch that has done no work yet reports
    `SKIP_NO_WORK` and is kept. Raw `git worktree remove <path>` plus prune also
    works. Leave the worktree clean before moving to the next task.
-7. **Reconcile state.** From the workspace root, run `wspace check` and confirm
+1. **Reconcile state.** From the workspace root, run `wspace check` and confirm
    the touched repo is `CLEAN` or `FEATURE_CLEAN` and that no new stray or
    unmanaged repo appeared during the session (see **State reconcile** below).
    Treat this as the mandatory end-of-session verification before moving on.
@@ -102,7 +105,7 @@ GOAL
  └─► 1. FRAME    restate the goal; write it (or its pointer) as the resume anchor.
  └─► 2. SCAN     one frontier query: open, unblocked, unclaimed wayfinder tickets.
  └─► 3. CLAIM    assign yourself before any work; append to the FIFO queue.
- └─► 4. EXECUTE  decompose → worktree → implement → validate → PR   (the Pipeline above).
+ └─► 4. EXECUTE  worktree → implement → pre-commit gate → commit → full CI → PR.
  └─► 5. REFLECT  one of three outcomes:
        • DONE     record the decision line on the map, close the ticket, loop to SCAN.
        • BLOCKED  file a new wayfinder ticket for the blocker, wire the dependency,
@@ -146,9 +149,8 @@ session restart.
 
 #### 4. EXECUTE
 
-Run the Pipeline above verbatim: anchor the baseline, create the worktree, make
-the change (one logical change per commit), validate with native CI, push, open
-the PR. Watch CI to green; do not hand off while it is pending or failing.
+Follow the [Pipeline](#pipeline) above, including the pre-commit gate.
+Wait for CI to pass before handing off the PR.
 
 #### 5. REFLECT
 
