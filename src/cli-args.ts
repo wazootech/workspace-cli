@@ -9,6 +9,7 @@ const COMMANDS = [
   "install",
   "add",
   "remove",
+  "retire",
   "path",
   "update",
   "sweep",
@@ -36,6 +37,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     boolean: [
       "local",
       "help",
+      "yes",
       "parallel",
       "json",
       "stale",
@@ -51,6 +53,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     collect: ["tags"],
     string: [
       "tags",
+      "to",
       "forks",
       "manifest",
       "workspace",
@@ -60,7 +63,7 @@ export function parseCliArgs(args: string[]): CliOptions {
       "name",
       "visibility",
     ],
-    alias: { h: "help" },
+    alias: { h: "help", y: "yes" },
   });
   if (parsed.help) {
     usage();
@@ -76,7 +79,19 @@ export function parseCliArgs(args: string[]): CliOptions {
     usage();
     throw new Error(`Unknown or missing command: ${positional[0] ?? "(none)"}`);
   }
+  if (command === "retire") {
+    for (const arg of args) {
+      if (
+        arg.startsWith("-") &&
+        !/^(?:-y|--yes|--json|--dry-run|--(?:manifest|to)(?:=.*)?)$/.test(arg)
+      )
+        throw new Error(`Unsupported retire option: ${arg}`);
+    }
+  } else if (parsed.yes || parsed.to !== undefined) {
+    throw new Error("--to and --yes require retire");
+  }
   return {
+    ...(command === "retire" && { to: parsed.to, yes: parsed.yes }),
     local: parseLocal(command, parsed),
     command,
     subcommand: positional[1],

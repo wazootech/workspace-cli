@@ -1,6 +1,10 @@
 /** Options parsed from the CLI invocation, shared by every command module. */
 export interface CliOptions {
   command: string;
+  /** Destination organization for retire. */
+  to?: string;
+  /** Skip the retire confirmation. */
+  yes?: boolean;
   subcommand?: string;
   manifestPath?: string;
   host?: string;
