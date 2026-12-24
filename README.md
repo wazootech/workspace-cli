@@ -21,6 +21,13 @@
   to install dependencies and run format, lint, type, and test checks. Run
   `bun run build` to compile the `wspace` binary. See [Development](#development).
 
+## When to use wspace
+
+Use `wspace` when a change spans repositories or you need to check the whole
+workspace. Start with `wspace check --json` to find missing or dirty checkouts.
+Run `wspace install` to clone missing repositories and `wspace update` to
+refresh clean default branches. Use `git worktree add` to isolate feature work.
+
 ## Design principles
 
 - Use Git commands and standard checkout directories. Define the workspace
@@ -389,24 +396,6 @@ The manifest's JSON Schema is
 
 The old address, `https://wazootech.github.io/workspace-cli/schema.json`, still
 serves a copy, and every other path there redirects to `wspace.wazoo.dev`.
-
-## Agent skills
-
-The [`wspace` agent skill](skills/wspace/SKILL.md) guides coding agents through
-multi-repo work in Claude Code, Cursor, OpenCode, Gemini, and other tools.
-
-- Use a linked worktree for changes and keep the canonical checkout clean.
-- Run `wspace check --json` to discover workspace state in one command.
-- Verify each step against a concrete result, such as a clean worktree, passing
-  CI, or a merged pull request.
-- Use the goal loop for multi-repo work. Stop at deploy, publish, and approval
-  steps that require human action.
-- Batch related commands, pass plans between phases, and look up command
-  syntax in the reference files as needed.
-
-```bash
-npx skills add wazootech/workspace-cli@wspace
-```
 
 ## Install
 
