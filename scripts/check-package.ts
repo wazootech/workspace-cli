@@ -30,7 +30,6 @@ const REQUIRED = [
   "README.md",
   "THIRD_PARTY_NOTICES.md",
   "schema/manifest.schema.json",
-  "skills/wspace/SKILL.md",
 ];
 const IMPORT =
   /^\s*(?:import|export)\b(?:[^"'`;]*?\bfrom)?\s*["']([^"']+)["'];?$/gm;
@@ -56,6 +55,7 @@ function target(): string {
 
 /** Nothing in the package may need TypeScript, an alias or the JSR registry. */
 async function checkFiles(root: string): Promise<void> {
+  assert(!existsSync(join(root, "skills/wspace")), "unexpected wspace skill");
   for (const file of REQUIRED) assert(existsSync(join(root, file)), file);
   for (const name of await readdir(join(root, "dist"))) {
     assert.match(name, /\.(js|d\.ts)$/);
