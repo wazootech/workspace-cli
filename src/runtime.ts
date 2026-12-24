@@ -28,6 +28,7 @@
  * See docs/adr/0007-runtime-neutral-engine.md.
  */
 
+import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 import {
   lstat,
@@ -98,8 +99,15 @@ export function runProcess(
 }
 
 /** Current working directory. */
-export function currentDirectory(): string {
-  return process.cwd();
+export const currentDirectory = (): string => process.cwd();
+
+/** terminalLines reads interactive input only, never a pipe. */
+export function terminalLines() {
+  const { stdin, stderr } = process;
+  if (!stdin.isTTY || !stderr.isTTY) return;
+  const lines = createInterface({ input: stdin, output: stderr });
+  lines.once("close", () => stdin.unref());
+  return lines;
 }
 
 /** CLI arguments: everything after the runtime and script/binary paths. */
@@ -238,6 +246,4 @@ export function makeTempDirectory(prefix: string): Promise<string> {
  * `process.platform` spells it `"win32"`, so callers must not compare against
  * the literal themselves.
  */
-export function isWindows(): boolean {
-  return process.platform === "win32";
-}
+export const isWindows = (): boolean => process.platform === "win32";

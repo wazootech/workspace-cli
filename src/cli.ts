@@ -16,6 +16,7 @@ import * as checkCmd from "@/commands/check.ts";
 import * as initCmd from "@/commands/init.ts";
 import * as installCmd from "@/commands/install.ts";
 import * as pathCmd from "@/commands/path.ts";
+import * as retireCmd from "@/commands/retire.ts";
 import * as removeCmd from "@/commands/remove.ts";
 import * as sweepCmd from "@/commands/sweep.ts";
 import * as updateCmd from "@/commands/update.ts";
@@ -35,6 +36,8 @@ export async function run(args: string[]): Promise<number> {
       // add/remove edit the manifest file itself and produce their own
       // friendly errors when it is missing or malformed.
       return await addCmd.run(opts);
+    case "retire":
+      return await retireCmd.run(opts);
     case "remove":
       return await removeCmd.run(opts);
   }

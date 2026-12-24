@@ -114,6 +114,9 @@ in manifest order.
   `wspace install <name>` to clone the repository.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
+- `wspace retire <repo> --to <org> [--dry-run] [-y]` — archive a GitHub.com
+  repository, transfer ownership and remove its manifest entry.
+  See [Retiring a repository](#retiring-a-repository).
 - `wspace path <query> [--json] [--workspace <name>]` — print one directory's absolute path, for
   `cd "$(wspace path workspace-cli)"`. Use `--workspace` to search only the named
   sub-workspace. An unknown workspace exits `1`. When exactly one checkout that the
@@ -202,6 +205,32 @@ in manifest order.
 - `wspace workspaces [--json]` — list discovered sub-workspaces with repo
   counts. `check`, `install`, and `update` accept `--workspace <name>` to scope
   the command to one sub-workspace.
+
+## Retiring a repository
+
+Use `remove` to change workspace membership alone. Use `retire` only when
+the destination organization should own the archived repository. Sign in
+with `gh` using an account with source admin and destination creation rights.
+
+```sh
+wspace retire old-tool --to acme-archive --dry-run
+wspace retire old-tool --to acme-archive
+```
+
+The dry run checks admin access, the destination organization and name
+availability. It makes no changes. Review the source, destination and manifest
+path before answering `y`. The default is no. Automation must pass `-y`
+or `--yes` to skip the prompt. All preflight checks still run.
+
+GitHub Pages URLs do not redirect. If GitHub refuses an archived transfer,
+the CLI temporarily unarchives the repository and retries once. It verifies
+the destination and archive status before writing the manifest. It checks
+the old URL and warns if the redirect cannot be verified. Private repositories
+use the authenticated GitHub API for this check.
+
+The local checkout stays on disk. Review and commit the manifest separately.
+If a transfer fails or times out, check both organizations before retrying.
+The repository may already be archived or the transfer may still be pending.
 
 ## Repository tags
 
