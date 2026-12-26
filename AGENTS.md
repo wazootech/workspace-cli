@@ -41,6 +41,11 @@ does not manage their location or lifecycle.
   manifest; `wspace add`/`remove` curate manifest entries surgically (comments
   preserved; remove never deletes checkouts); `wspace check` exits 0 on clean, 1
   on any non-clean repo.
+- `schema/manifest.schema.json` decides which manifests are valid, and its
+  `errorMessage` texts are what users read. After changing it, run
+  `bun run build:schema` and commit `src/generated/`. Add a rule in TypeScript
+  only when JSON Schema can't express it. A rule that refuses a manifest the
+  last release accepted starts as a warning (`src/manifest-shape.ts`).
 
 ## Verification
 
@@ -63,7 +68,7 @@ Family-wide rules live in the
 this repo's specifics:
 
 - **Before pushing**, run `bun run ci` (`bun fmt --check`, Oxlint,
-  `lint:imports`, `bun check`, tests); CI runs the same task plus a
+  `lint:imports`, `schema:check`, `bun check`, tests); CI runs the same task plus a
   `bun build --compile` smoke test and `bun run check:package` on Linux and
   Windows.
 - After writing tests, run `bun run mutation --mutate src/parse-object.ts` on the

@@ -1,50 +1,217 @@
 import assert from "node:assert/strict";
+import { rm, writeFile } from "node:fs/promises";
 import { test } from "node:test";
-import { Ajv2020 } from "ajv/dist/2020.js";
 import { join } from "@std/path";
-import { validateManifestText } from "@/manifest.ts";
-import { readText } from "./helpers.ts";
+import { loadManifest } from "@/manifest.ts";
+import { validateOwnerSegment, validateRepositoryName } from "@/names.ts";
+import { makeTempDir, runCli } from "./helpers.ts";
 
-const SCHEMA = join(
-  import.meta.dirname ?? ".",
-  "../schema/manifest.schema.json",
-);
+const url = "https://example.org/acme/a";
 
-test("the schema and the CLI accept the same sources for an entry", async () => {
-  const ajv = new Ajv2020({ strict: false, validateFormats: false });
-  const inSchema = ajv.compile(JSON.parse(await readText(SCHEMA)));
-  const accepts = (doc: unknown) => {
+/** Run `load`, returning its warnings or its error. */
+async function outcome(doc: unknown): Promise<string[] | string> {
+  const root = await makeTempDir();
+  const file = join(root, "workspace.json");
+  const warnings: string[] = [];
+  const clean = (text: string) => text.replaceAll(file, "FILE");
+  try {
+    await writeFile(file, JSON.stringify(doc));
+    await loadManifest(file, (message) => warnings.push(clean(message)));
+    return warnings;
+  } catch (error) {
+    return clean((error as Error).message);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+const entry = (fields: object) => ({
+  schemaVersion: 4,
+  repositories: [{ name: "a", ...fields }],
+});
+
+test("the schema decides which sources an entry can have", async () => {
+  const good = [
+    { url },
+    { url: "git@example.org:acme/a.git" },
+    { owner: "acme" },
+    { owner: "acme", host: "example.org" },
+    { local: true },
+    // An empty url beside an owner has always meant "expand the owner".
+    { url: "", owner: "acme" },
+  ];
+  for (const fields of good) {
+    assert.deepEqual(await outcome(entry(fields)), [], JSON.stringify(fields));
+  }
+  const at = "Manifest FILE: repositories[0]: ";
+  const source = 'needs a name and a source: "url", "owner" or "local": true.';
+  const withLocal = 'cannot be set on an entry with "local": true.';
+  const bad: [object, string][] = [
+    [{}, source],
+    [{ name: undefined, url }, source],
+    [{ url: "" }, '"url" must be a non-empty string.'],
+    [{ url: 5 }, '"url" must be a non-empty string.'],
+    [{ url, owner: "acme" }, '"url" and "owner" are mutually exclusive'],
+    [{ owner: "a--b" }, '"owner" must be a non-empty string of letters'],
+    [{ local: false }, '"local" must be true when present'],
+    [{ local: true, url: "" }, `"url" ${withLocal}`],
+    [{ local: true, owner: "acme" }, `"owner" ${withLocal}`],
+    [{ local: true, host: "example.org" }, `"host" ${withLocal}`],
+    [{ url, name: "a/b" }, '"name" must be 1 to 100 letters'],
+  ];
+  for (const [fields, message] of bad) {
+    const shown = JSON.stringify(fields);
+    const result = String(await outcome(entry(fields)));
+    assert(result.startsWith(at + message), `${shown}: ${result}`);
+  }
+});
+
+test("a manifest of the wrong shape is refused with its place", async () => {
+  const cases: [unknown, string][] = [
+    [null, "must be an object with a repositories array."],
+    [[], "must be an object with a repositories array."],
+    [{}, "must be an object with a repositories array."],
+    [{ repositories: {} }, '"repositories" must be an array.'],
+    [{ repositories: [], workspaces: null }, '"workspaces" must be an array.'],
+    [
+      { repositories: [], workspaceRoot: 5 },
+      '"workspaceRoot" must be a string.',
+    ],
+    [
+      { repositories: [], vaultDirectory: null },
+      '"vaultDirectory" was removed',
+    ],
+    [{ repositories: [], owner: "" }, '"owner" must be a non-empty string'],
+    [{ repositories: [null] }, "repositories[0]: must be a string such as"],
+    [{ repositories: [], schemaVersion: 5 }, "schema version 5 is newer than"],
+    [
+      { repositories: [{ name: "a", url, tags: ["x", "a,b"] }] },
+      'repositories[0].tags[1]: must be a non-empty string without commas. Found "a,b".',
+    ],
+  ];
+  for (const [doc, message] of cases) {
+    const result = String(await outcome(doc));
+    assert(result.startsWith(`Manifest FILE: ${message}`), result);
+  }
+});
+
+test("one error lists every problem and explains a misspelled field", async () => {
+  const repositories = [{ name: "a", urls: url }, "a/b/c", { "~a/b": 1, url }];
+  const lines = String(await outcome({ repositories })).split("\n  ");
+  assert.equal(lines[0], "Manifest FILE:");
+  assert.match(lines[1], /^repositories\[0\]: needs a name and a source/);
+  assert.match(lines[2], /^repositories\[1\]: must be "repo" .*"a\/b\/c"\.$/);
+  assert.match(lines[3], /^repositories\[2\]: needs a name and a source/);
+  assert.match(lines[4], /^repositories\[0\]: "urls" .* Did you mean "url"\?$/);
+  assert.match(lines[5], /^repositories\[2\]: "~a\/b" .* is ignored\.$/);
+  assert.equal(lines.length, 6);
+
+  // A clone URL in the wrong place may hold a password.
+  const secret = await outcome({ repositories: ["https://u:pw@x.org/a"] });
+  assert.match(String(secret), /use an object with name and url\.$/);
+});
+
+test("what 0.8.7 accepted against the schema still loads, with a warning", async () => {
+  const cases: [object, RegExp][] = [
+    [{ repositoriesDri: "x" }, /: "repositoriesDri" .*"repositoriesDir"\?$/],
+    [{ Owner: "acme" }, /: "Owner" .* Did you mean "owner"\?$/],
+    // The nearest name is a removed field, which would be bad advice.
+    [{ vaultDirectorys: "x" }, /: "vaultDirectorys" .* is ignored\.$/],
+    [{ note: "x" }, /: "note" is not a known field and is ignored\.$/],
+    [{ worktreesDirectory: "x" }, /: "worktreesDirectory" .*; remove it\.$/],
+    [
+      { repositories: [{ name: "a", owner: "acme", groups: ["x"] }] },
+      /: repositories\[0\]: "groups" is no longer used .* use "tags"\.$/,
+    ],
+    [{ schemaVersion: "4" }, /: "schemaVersion" must be an integer\.$/],
+    [{ schemaVersion: 0 }, /: "schemaVersion" must be >= 1\.$/],
+    [{ $schema: 1 }, /: "\$schema" must be a string\.$/],
+    [{ owner: "my_org" }, /: "owner" must be .* Found "my_org"\.$/],
+    [{ host: null }, /: "host" must be a bare hostname/],
+    [{ repositoriesDir: null }, /: "repositoriesDir" must be a string\.$/],
+    [{ workspaceRoot: null }, /: "workspaceRoot" must be a string\.$/],
+    [
+      { repositories: [{ name: "a", owner: "acme", host: "https://x.org" }] },
+      /: repositories\[0\]: "host" must be a bare hostname/,
+    ],
+    [
+      { repositories: [{ name: "a", owner: "acme", host: 5 }] },
+      /: repositories\[0\]: "host" must be a bare hostname/,
+    ],
+  ];
+  for (const [fields, message] of cases) {
+    const result = await outcome({ repositories: [], ...fields });
+    assert(Array.isArray(result), String(result));
+    assert.equal(result.length, 1, result.join("\n"));
+    assert.match(result[0], message);
+  }
+});
+
+test("the schema and names.ts accept the same names", async () => {
+  const accepts = (check: () => unknown) => {
     try {
-      validateManifestText(JSON.stringify(doc), "workspace.json");
+      check();
       return true;
     } catch {
       return false;
     }
   };
-
-  const url = "https://example.org/acme/a";
-  const cases: [Record<string, unknown>, boolean][] = [
-    [{ url }, true],
-    [{ owner: "acme" }, true],
-    [{ owner: "acme", host: "example.org" }, true],
-    [{ local: true }, true],
-    // An empty url beside an owner has always meant "expand the owner".
-    [{ url: "", owner: "acme" }, true],
-    [{}, false],
-    [{ url: "" }, false],
-    [{ url, owner: "acme" }, false],
-    [{ local: false }, false],
-    [{ local: true, url }, false],
-    [{ local: true, url: "" }, false],
-    [{ local: true, owner: "acme" }, false],
-    [{ local: true, owner: "acme", url: "" }, false],
-    [{ local: true, host: "example.org" }, false],
+  const long = (n: number) => "a".repeat(n);
+  const names = [
+    "a",
+    ".github",
+    "..",
+    ".",
+    "a..b",
+    "a.git",
+    "a.wiki",
+    "a.gitx",
   ];
-  for (const [source, valid] of cases) {
-    const entry = { name: "a", ...source };
-    const doc = { schemaVersion: 4, repositories: [entry] };
-    const shown = JSON.stringify(entry);
-    assert.equal(inSchema(doc), valid, `schema: ${shown}`);
-    assert.equal(accepts(doc), valid, `CLI: ${shown}`);
+  names.push("-a", "a_b", "a b", "a\n", "é", "", long(100), long(101));
+  for (const name of names) {
+    const valid = accepts(() => validateRepositoryName(name));
+    const shown = JSON.stringify(name);
+    const object = await outcome(entry({ name, url }));
+    assert.equal(Array.isArray(object), valid, `name: ${shown}`);
+    const short = await outcome({ repositories: [`acme/${name}`] });
+    assert.equal(Array.isArray(short), valid, `shorthand: ${shown}`);
   }
+  const owners = ["a", "a-b", "a--b", "-a", "a-", "a_b", "a.b", "", "a\n"];
+  owners.push(long(39), long(40));
+  for (const owner of owners) {
+    const valid = accepts(() => validateOwnerSegment(owner));
+    const shown = JSON.stringify(owner);
+    const object = await outcome(entry({ owner }));
+    assert.equal(Array.isArray(object), valid, `owner: ${shown}`);
+    const short = await outcome({ repositories: [`${owner}/a`] });
+    assert.equal(Array.isArray(short), valid, `shorthand owner: ${shown}`);
+  }
+});
+
+test("commands warn on stderr, and validate --strict fails", async (t) => {
+  const root = await makeTempDir();
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = join(root, "workspace.json");
+  await writeFile(
+    file,
+    JSON.stringify({ repositories: [{ name: "a", local: true, tag: ["x"] }] }),
+  );
+  const cli = (...args: string[]) => runCli([...args, "--manifest", file]);
+  const warning = `WARNING: Manifest ${file}: repositories[0]: "tag" is not a known field and is ignored. Did you mean "tags"?`;
+
+  const valid = await cli("validate");
+  assert.equal(valid.code, 0);
+  assert.equal(valid.stderr.trim(), warning);
+  assert.match(valid.stdout, /^Manifest valid: 1 repositories/);
+
+  const strict = await cli("validate", "--strict");
+  assert.equal(strict.code, 1);
+  assert.equal(strict.stderr.trim(), warning);
+  assert.equal(strict.stdout, "");
+
+  const check = await cli("check", "--json");
+  assert.equal(check.stderr.trim(), warning);
+  assert.equal(JSON.parse(check.stdout)[0].name, "a");
+
+  await writeFile(file, JSON.stringify({ repositories: [] }));
+  assert.equal((await cli("validate", "--strict")).code, 0);
 });

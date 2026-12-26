@@ -14,5 +14,5 @@
       }
     ]
   },
-  "ignorePatterns": ["node_modules", "wspace", "wspace.exe"]
+  "ignorePatterns": ["node_modules", "src/generated", "wspace", "wspace.exe"]
 }
