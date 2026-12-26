@@ -22,6 +22,8 @@ const suites = [
   ["src/repo-", repositories],
   ["src/status", repositories],
   ["src/strays", repositories],
+  ["src/closest", ["schema"]],
+  ["src/manifest-", ["schema", "manifest", "local_test", "tags"]],
   ["src/retire", ["retire"]],
   ["src/commands/retire", ["retire"]],
   ["src/update", [...repositories, "update_detached"]],

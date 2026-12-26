@@ -8,6 +8,7 @@ export {
   validateManifest,
 } from "./manifest.ts";
 export type { ManifestPaths } from "./manifest.ts";
+export type { WarningHandler } from "./manifest-shape.ts";
 export { resolveRepository } from "./resolve.ts";
 export type { Repository } from "./resolve.ts";
 export {

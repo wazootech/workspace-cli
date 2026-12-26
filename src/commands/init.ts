@@ -8,6 +8,8 @@ import {
   type RawManifest,
   validateManifest,
 } from "@/manifest.ts";
+import { warnOnStderr } from "@/manifest-shape.ts";
+import { validateOwnerSegment } from "@/names.ts";
 import { currentDirectory, makeDirectory, writeTextFile } from "@/runtime.ts";
 import type { CliOptions } from "@/shared.ts";
 
@@ -46,7 +48,9 @@ export async function run(opts: CliOptions): Promise<number> {
   }
 
   try {
-    const normalized = normalizeManifest(doc, target);
+    // A manifest with an unused bad owner still loads, but don't write one.
+    if (doc.owner !== undefined) validateOwnerSegment(doc.owner);
+    const normalized = normalizeManifest(doc, target, warnOnStderr);
     validateManifest(normalized);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

@@ -24,6 +24,12 @@ test("invalid tags identify the manifest entry", () => {
   }
 });
 
+test("tags lose their surrounding whitespace", () => {
+  const doc = { repositories: [{ ...api, tags: [" backend "] }] };
+  const manifest = validateManifestText(JSON.stringify(doc), "workspace.json");
+  assert.deepEqual(manifest.repositories[0].tags, ["backend"]);
+});
+
 test("check reports declared tags and intersects tag and workspace filters", async (t) => {
   const root = await makeTempDir();
   t.after(() => rm(root, { recursive: true, force: true }));

@@ -48,16 +48,18 @@
   "scripts": {
     "build": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile wspace src/cli.ts",
     "build:package": "tsdown",
+    "build:schema": "bun scripts/generate-validator.ts",
     "build:site": "mkdir -p _site && cp schema/manifest.schema.json _site/schema.json && cp pages/site.html _site/index.html && cp pages/site.html _site/404.html && cp cloudflare/_headers _site/_headers",
     "check": "bun check --no-script",
     "check:package": "bun scripts/check-package.ts",
     "mutation": "stryker run",
-    "ci": "bun run fmt:check && bun run lint && bun run lint:imports && bun run check && bun run test",
+    "ci": "bun run fmt:check && bun run lint && bun run lint:imports && bun run schema:check && bun run check && bun run test",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "oxlint --deny-warnings",
     "lint:imports": "bun scripts/lint_imports.ts",
     "prepack": "bun run build:package",
+    "schema:check": "bun scripts/generate-validator.ts --check",
     "test": "bun test --timeout 120000"
   },
   "devDependencies": {
