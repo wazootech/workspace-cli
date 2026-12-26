@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/workspace",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "description": "wspace: manage a workspace of many Git repositories from one manifest, without submodules.",
   "keywords": [
     "cli",
