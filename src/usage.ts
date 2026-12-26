@@ -15,7 +15,7 @@ Usage:
   wspace sweep [--dry-run] [--json] [--delete-remote] [--force] [--strict]
               [--offline] [--workspace <name>] [--tags <list>]
   wspace workspaces [--json]
-  wspace validate [--deps] [--json]
+  wspace validate [--strict] [--deps] [--json]
 
 Options:
   --manifest <path>   Manifest path override (default: auto-detected by walking
@@ -41,6 +41,7 @@ Options:
                       install: clear empty placeholder dirs that block a clone
   --strict            sweep: exit non-zero on refusals, not only on failures
                       check: exit non-zero on stray (unmanaged) entries too
+                      validate: exit non-zero on manifest warnings
   --offline           sweep: prove merges from local refs only; never call gh
   --deps              validate: also check the Deno and Bun release-age delay
   --as-workspace       add: place the entry in the workspaces array and require a child manifest

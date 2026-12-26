@@ -1,3 +1,5 @@
-# Not formatted by bun fmt: lockfile, JSON Schema, and the compiled binary.
+# Not formatted by bun fmt: lockfile, JSON Schema, the compiled binary, and
+# generated code.
 bun.lock
 schema/
+src/generated/

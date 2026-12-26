@@ -17,13 +17,11 @@
       "minimum": 1
     },
     "host": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "#/$defs/host",
       "description": "Hostname for shorthand expansion (schema v4+), hostname only - no protocol or slashes. Defaults to github.com."
     },
     "owner": {
-      "type": "string",
-      "minLength": 1,
+      "$ref": "#/$defs/owner",
       "description": "Default owner for shorthand repository entries (schema v4+). A string entry \"repo\" or \"owner/repo\" expands to https://<host>/<owner>/<name>."
     },
     "workspaceRoot": {
@@ -44,35 +42,44 @@
     "repositories": {
       "type": "array",
       "items": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/shorthand"
-          },
-          {
-            "$ref": "#/$defs/entry"
-          }
-        ]
+        "$ref": "#/$defs/item"
       }
     },
     "workspaces": {
       "type": "array",
       "description": "Repositories that must contain a valid workspace.json child manifest.",
       "items": {
-        "anyOf": [
-          {
-            "$ref": "#/$defs/shorthand"
-          },
-          {
-            "$ref": "#/$defs/entry"
-          }
-        ]
+        "$ref": "#/$defs/item"
       }
     }
   },
   "$defs": {
-    "shorthand": {
+    "owner": {
       "type": "string",
       "minLength": 1,
+      "maxLength": 39,
+      "pattern": "^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$"
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/]+$"
+    },
+    "item": {
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "$ref": "#/$defs/shorthand"
+      },
+      "else": {
+        "type": "object",
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "shorthand": {
+      "type": "string",
+      "pattern": "^((?![^/]{40})[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*/)?(?!\\.$)(?!.*\\.\\.)(?!.*\\.(git|wiki)$)[a-zA-Z0-9._-]{1,100}$",
       "description": "Shorthand repository name: either \"repo\" (expands against the manifest's owner) or \"owner/repo\" (expands against the manifest's host with an inline owner)."
     },
     "entry": {
@@ -84,6 +91,8 @@
       "properties": {
         "name": {
           "type": "string",
+          "maxLength": 100,
+          "pattern": "^(?!\\.$)(?!.*\\.\\.)(?!.*\\.(git|wiki)$)[a-zA-Z0-9._-]+$",
           "description": "Local checkout label (a single path segment under repositoriesDir or workspacesDirectory): no slashes or path traversal. Unique within its own workspace's checkout directory; the same name may appear in different workspaces since their checkouts resolve to different paths."
         },
         "local": {
@@ -94,7 +103,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[^,]*[^,\\s][^,]*$"
+            "pattern": "^\\s*[^,\\s][^,]*$"
           },
           "description": "Labels for --tags. Surrounding whitespace is ignored."
         },
@@ -103,56 +112,64 @@
           "description": "Optional summary displayed by wspace check."
         },
         "owner": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/owner",
           "description": "Expand this entry against the manifest's host instead of providing a url: https://<host>/<owner>/<name>. Mutually exclusive with url."
         },
         "url": {
           "type": "string",
-          "format": "uri",
           "description": "Clone URL for any Git host. Mutually exclusive with owner."
         },
         "host": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "#/$defs/host",
           "description": "Hostname override for this entry's owner expansion: https://<host>/<owner>/<name>. Hostname only - no protocol or slashes."
         }
       },
-      "oneOf": [
-        {
+      "if": {
+        "required": [
+          "local"
+        ]
+      },
+      "then": {
+        "properties": {
+          "url": {
+            "not": {}
+          },
+          "owner": {
+            "not": {}
+          },
+          "host": {
+            "not": {}
+          },
+          "path": {
+            "not": {}
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "required": [
+            "owner"
+          ]
+        },
+        "then": {
+          "properties": {
+            "url": {
+              "const": ""
+            }
+          }
+        },
+        "else": {
           "required": [
             "url"
           ],
           "properties": {
             "url": {
+              "type": "string",
               "minLength": 1
-            },
-            "owner": false,
-            "local": false
-          }
-        },
-        {
-          "required": [
-            "owner"
-          ],
-          "properties": {
-            "url": {
-              "const": ""
-            },
-            "local": false
-          }
-        },
-        {
-          "required": [
-            "local"
-          ],
-          "properties": {
-            "url": false,
-            "owner": false,
-            "host": false
+            }
           }
         }
-      ]
+      }
     }
   }
 }

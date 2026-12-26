@@ -2,6 +2,7 @@ import { join, normalize, resolve } from "@std/path";
 import { pathExists } from "./runtime.ts";
 import { findExistingManifest } from "./manifest-discovery.ts";
 import { loadManifest } from "./manifest-normalize.ts";
+import { type WarningHandler, warnOnStderr } from "./manifest-shape.ts";
 import {
   manifestPaths,
   resolveRepositoryPath,
@@ -24,6 +25,7 @@ import type {
 export async function resolveWorkspaceTree(
   manifest: WorkspaceManifest,
   manifestPath: string,
+  onWarning: WarningHandler = warnOnStderr,
 ): Promise<ResolvedWorkspace> {
   const children = new Map<string, WorkspaceManifest>();
   const workspaceEntries: RepositoryEntry[] = [];
@@ -86,10 +88,7 @@ export async function resolveWorkspaceTree(
       }
 
       const childPath = normalize(resolve(childManifestPath));
-      if (children.has(workspace.name)) {
-        throw new Error(`Duplicate workspace name: ${workspace.name}`);
-      }
-      const child = await loadManifest(childPath);
+      const child = await loadManifest(childPath, onWarning);
       children.set(workspace.name, child);
       await collect(child, childPath, workspace.name);
     }

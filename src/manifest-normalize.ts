@@ -3,13 +3,18 @@ import {
   normalizeEntries,
   type RawRepositoryEntry,
 } from "./manifest-entries.ts";
+import {
+  assertShape,
+  type WarningHandler,
+  warnOnStderr,
+} from "./manifest-shape.ts";
 import { validateManifest } from "./manifest-validate.ts";
 import { readTextFile } from "./runtime.ts";
 
 /**
- * Raw manifest shape as produced by JSON parsing. Repository entries
- * are either shorthand strings or unvalidated objects — normalization
- * resolves them into typed RepositoryEntry values.
+ * Raw manifest as produced by JSON parsing, true to these types only once
+ * normalizeManifest has checked it. Repository entries are either shorthand
+ * strings or objects; normalization resolves them into RepositoryEntry values.
  */
 export interface RawManifest {
   schemaVersion?: number;
@@ -42,61 +47,24 @@ export function parseManifestText(
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to parse manifest ${manifestPath}: ${message}`);
   }
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !Array.isArray((parsed as Record<string, unknown>).repositories)
-  ) {
-    throw new Error(
-      `Manifest ${manifestPath} must be an object with a repositories array`,
-    );
-  }
-  const parsedObject = parsed as Record<string, unknown>;
-  if (
-    parsedObject.workspaces !== undefined &&
-    !Array.isArray(parsedObject.workspaces)
-  ) {
-    throw new Error(`Manifest ${manifestPath}: "workspaces" must be an array`);
-  }
   return parsed as RawManifest;
 }
 
 /**
- * Normalize a parsed manifest document into a WorkspaceManifest. Expands
- * shorthand repository entries — bare strings, "owner/name" strings, and
- * { name, owner } objects — against the manifest's host (default
- * github.com).
+ * Check a parsed manifest document against the schema, then normalize it into
+ * a WorkspaceManifest. Expands shorthand repository entries — bare strings,
+ * "owner/name" strings, and { name, owner } objects — against the manifest's
+ * host (default github.com).
  */
 export function normalizeManifest(
-  parsed: RawManifest,
+  doc: RawManifest,
   manifestPath: string,
+  onWarning: WarningHandler = () => {},
 ): WorkspaceManifest {
-  const doc = parsed;
-  const raw = doc as unknown as Record<string, unknown>;
-  if (raw.vaultDirectory !== undefined) {
-    throw new Error(
-      `Manifest ${manifestPath}: "vaultDirectory" was removed; use a dedicated secrets tool instead.`,
-    );
+  for (const warning of assertShape(doc, `Manifest ${manifestPath}`)) {
+    onWarning(warning);
   }
-  const owner = doc.owner;
-  if (owner !== undefined && (typeof owner !== "string" || owner === "")) {
-    throw new Error(
-      `Manifest ${manifestPath}: "owner" must be a non-empty string when present.`,
-    );
-  }
-  const host = doc.host ?? "github.com";
-  if (
-    typeof host !== "string" ||
-    host === "" ||
-    host.includes("://") ||
-    host.includes("/")
-  ) {
-    throw new Error(
-      `Manifest ${manifestPath}: "host" must be a bare hostname such as "github.com" (no protocol, no slashes).`,
-    );
-  }
-
-  const context = { host, owner };
+  const context = { host: doc.host ?? "github.com", owner: doc.owner };
   const repositories = normalizeEntries(
     doc.repositories,
     context,
@@ -131,18 +99,24 @@ export function normalizeManifest(
 export function validateManifestText(
   raw: string,
   manifestPath: string,
+  onWarning?: WarningHandler,
 ): WorkspaceManifest {
   const parsed = parseManifestText(manifestPath, raw);
-  const normalized = normalizeManifest(parsed, manifestPath);
+  const normalized = normalizeManifest(parsed, manifestPath, onWarning);
   validateManifest(normalized);
   return normalized;
 }
 
+/**
+ * loadManifest reads, checks and normalizes a manifest file. Problems that
+ * don't make it unusable, such as an unknown field, go to `onWarning`.
+ */
 export async function loadManifest(
   manifestPath: string,
+  onWarning: WarningHandler = warnOnStderr,
 ): Promise<WorkspaceManifest> {
   const raw = parseManifestText(manifestPath, await readTextFile(manifestPath));
-  const manifest = normalizeManifest(raw, manifestPath);
+  const manifest = normalizeManifest(raw, manifestPath, onWarning);
   validateManifest(manifest);
   return manifest;
 }

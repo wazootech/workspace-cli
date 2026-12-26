@@ -6,6 +6,7 @@ import {
   resolveManifestPath,
 } from "@/manifest-load.ts";
 import { validateManifestText } from "@/manifest-normalize.ts";
+import { warnOnStderr } from "@/manifest-shape.ts";
 import { validateOwnerSegment, validateRepositoryName } from "@/names.ts";
 import { printRows } from "@/output.ts";
 import { preflight } from "@/retire-github.ts";
@@ -50,7 +51,7 @@ async function prepare(opts: CliOptions) {
   const to = validateOwnerSegment(opts.to);
   const path = await resolveManifestPath(opts);
   const raw = await readTextFile(path);
-  const manifest = validateManifestText(raw, path);
+  const manifest = validateManifestText(raw, path, warnOnStderr);
   const entry = manifest.repositories.find((r) => r.name === name);
   if (!entry) throw new Error(`Repository "${name}" not found in manifest`);
   const source = sourceSlug(entry.url);
