@@ -36,7 +36,7 @@ export class GitHub implements GitRunner {
   pending = false;
   /** ignoreArchive accepts a request to archive without doing it. */
   ignoreArchive = false;
-  /** failArchive refuses every change to the archive status. */
+  /** failArchive refuses to archive, but not to unarchive. */
   failArchive = false;
   /** onTransfer runs when GitHub accepts the transfer. */
   onTransfer = async () => {};
@@ -68,7 +68,8 @@ export class GitHub implements GitRunner {
       return ok({});
     }
     if (method === "PATCH") {
-      if (this.failArchive) return error("gh: archive denied (HTTP 403)");
+      if (this.failArchive && field === "archived=true")
+        return error("gh: archive denied (HTTP 403)");
       if (!this.ignoreArchive) this.archived = field === "archived=true";
     }
     return ok({

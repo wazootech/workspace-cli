@@ -129,6 +129,31 @@ test("a refused archive says that nothing changed", async (t) => {
   assert.doesNotMatch(message, /unarchive/);
 });
 
+test("a repository that could not be archived again says so", async (t) => {
+  const { opts, gh } = await setup(t, "-y");
+  gh.archived = true;
+  gh.rejectArchived = true;
+  gh.fail = true;
+  gh.failArchive = true;
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /transfer denied/);
+  assert.match(message, /it is no longer archived/);
+  assert.match(message, /`gh repo archive team\/project`/);
+});
+
+for (const change of [{ id: 8 }, { renamedTo: "elsewhere/project" }])
+  test(`a source that changed during the transfer (${Object.keys(change)}) asks for a manual check`, async (t) => {
+    const { opts, gh } = await setup(t, "-y");
+    gh.pending = true;
+    gh.onTransfer = async () => {
+      Object.assign(gh, change);
+    };
+    skipWaiting(t);
+    const message = await failure(run(opts, gh, unexpected));
+    assert.match(message, /Check ownership and archive status/);
+    assert.doesNotMatch(message, /still in its original/);
+  });
+
 test("a failed manifest edit after the transfer says how to finish", async (t) => {
   const { file, opts, gh } = await setup(t, "-y");
   gh.onTransfer = () => writeFile(file, raw + "\n");
