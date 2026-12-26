@@ -54,11 +54,11 @@ export async function lookup(
 }
 
 /** finishSteps says how to complete a retirement whose transfer succeeded. */
-export function finishSteps(name: string, repo: RemoteRepo): string {
+export function finishSteps(removal: string, repo: RemoteRepo): string {
   const archive = repo.archived
     ? ""
-    : `archive it with \`gh repo archive ${repo.full_name}\`, then `;
-  return `To finish the retirement, ${archive}remove the manifest entry with \`wspace remove ${name}\`.`;
+    : `archive it with \`gh repo archive github.com/${repo.full_name}\`, then `;
+  return `To finish the retirement, ${archive}remove the manifest entry with \`${removal}\`.`;
 }
 
 /** preflight rejects redirected sources and occupied destinations before any writes. */
@@ -66,14 +66,20 @@ export async function preflight(
   gh: GitRunner,
   source: string,
   to: string,
-  name: string,
+  removal: string,
 ): Promise<Retirement> {
   const repo = await lookup(gh, source);
   if (!repo) throw new Error(`Source ${source} not found`);
-  if (repo.full_name.toLowerCase() !== source.toLowerCase())
+  if (repo.full_name.toLowerCase() !== source.toLowerCase()) {
+    const [owner] = repo.full_name.split("/");
+    const advice =
+      owner.toLowerCase() === to.toLowerCase()
+        ? `If an earlier retirement moved it: ${finishSteps(removal, repo)}`
+        : "Update its URL in the manifest.";
     throw new Error(
-      `Source ${source} has moved to ${repo.full_name}. If an earlier retirement moved it: ${finishSteps(name, repo)}`,
+      `Source ${source} has moved to ${repo.full_name}. ${advice}`,
     );
+  }
   if (repo.permissions?.admin !== true)
     throw new Error(`Admin access required for ${source}`);
   const org = JSON.parse((await github(gh, `orgs/${to}`)) ?? "{}");

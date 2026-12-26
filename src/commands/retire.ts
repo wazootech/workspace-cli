@@ -9,7 +9,7 @@ import { validateManifestText } from "@/manifest-normalize.ts";
 import { validateOwnerSegment, validateRepositoryName } from "@/names.ts";
 import { printRows } from "@/output.ts";
 import { preflight } from "@/retire-github.ts";
-import { explainFailure } from "@/retire-recovery.ts";
+import { explainFailure, removeCommand } from "@/retire-recovery.ts";
 import { checkRedirect, retireRemote } from "@/retire-transfer.ts";
 import { readTextFile, terminalLines, writeTextFile } from "@/runtime.ts";
 
@@ -78,7 +78,8 @@ export async function run(
   approve = confirm,
 ): Promise<number> {
   const { name, to, source, path, updated, unchanged } = await prepare(opts);
-  const plan = await preflight(gh, source, to, name);
+  const removal = removeCommand(name, opts.manifestPath ? path : undefined);
+  const plan = await preflight(gh, source, to, removal);
   const { repo, destination } = plan;
   console.error(
     `Archive ${repo.full_name} and transfer ownership to ${destination}. Remove "${name}" from ${path}. The local checkout stays on disk.`,
@@ -91,7 +92,7 @@ export async function run(
       return 1;
     }
     if (!opts.yes) {
-      const fresh = await preflight(gh, source, to, name);
+      const fresh = await preflight(gh, source, to, removal);
       if (
         fresh.repo.id !== repo.id ||
         fresh.repo.has_pages !== repo.has_pages ||
@@ -108,7 +109,7 @@ export async function run(
       await writeTextFile(path, updated);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      const advice = await explainFailure(gh, plan, name, path);
+      const advice = await explainFailure(gh, plan, removal, path);
       throw new Error(`${reason}\n${advice}`, { cause: error });
     }
     await checkRedirect(gh, plan);
