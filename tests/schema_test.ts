@@ -110,6 +110,17 @@ test("one error lists every problem and explains a misspelled field", async () =
   assert.match(String(secret), /use an object with name and url\.$/);
 });
 
+test("a problem names its entry past the tenth, beside a warning", async () => {
+  const good = Array.from({ length: 12 }, (_, i) => `acme/r${i}`);
+  const host = { name: "a", owner: "acme", host: "x/y" };
+  const [warning] = await outcome({ repositories: [...good, host] });
+  assert.match(warning, /^Manifest FILE: repositories\[12\]: "host" /);
+  const lines = await outcome({ repositories: [host, { name: "b" }] });
+  assert.match(String(lines), /\[1\]: needs a name[^]*\[0\]: "host" /);
+  const ownerless = await outcome({ repositories: [...good, "bare"] });
+  assert.match(String(ownerless), /repositories\[12\]: .*Set owner in/);
+});
+
 test("what 0.8.7 accepted against the schema still loads, with a warning", async () => {
   const cases: [object, RegExp][] = [
     [{ repositoriesDri: "x" }, /: "repositoriesDri" .*"repositoriesDir"\?$/],

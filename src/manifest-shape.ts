@@ -38,10 +38,8 @@ function isWarning(error: SchemaError): boolean {
 
 /** Path to the value or missing field an error is about. */
 function pathOf(error: SchemaError): string[] {
-  const path = error.instancePath
-    .split("/")
-    .slice(1)
-    .map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"));
+  // Only known field names and indexes appear here, so nothing is escaped.
+  const path = error.instancePath.split("/").slice(1);
   if (error.keyword === "additionalProperties") {
     path.push(String(error.params.additionalProperty));
   }
