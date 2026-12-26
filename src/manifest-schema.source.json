@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wspace.wazoo.dev/schema.json",
+  "title": "Workspace manifest",
+  "errorMessage": "must be an object with a repositories array.",
+  "type": "object",
+  "required": ["repositories"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "URL of this JSON Schema, for editors. wspace ignores it."
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "host": {
+      "$ref": "#/$defs/host",
+      "description": "Hostname for shorthand expansion (schema v4+), hostname only - no protocol or slashes. Defaults to github.com."
+    },
+    "owner": {
+      "$ref": "#/$defs/owner",
+      "description": "Default owner for shorthand repository entries (schema v4+). A string entry \"repo\" or \"owner/repo\" expands to https://<host>/<owner>/<name>."
+    },
+    "workspaceRoot": {
+      "type": "string"
+    },
+    "repositoriesDir": {
+      "type": "string",
+      "description": "Directory holding repository checkouts, relative to workspaceRoot unless absolute. Defaults to repos."
+    },
+    "repositoriesDirectory": {
+      "type": "string",
+      "description": "Alias for repositoriesDir. When both keys are present, repositoriesDir takes precedence."
+    },
+    "workspacesDirectory": {
+      "type": "string",
+      "description": "Directory (relative to workspaceRoot) holding workspace repository checkouts. Defaults to repositoriesDir."
+    },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "workspaces": {
+      "type": "array",
+      "description": "Repositories that must contain a valid workspace.json child manifest.",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "vaultDirectory": {
+      "not": {},
+      "removed": true,
+      "errorMessage": "was removed; use a dedicated secrets tool instead."
+    },
+    "secretsDirectory": {
+      "not": {},
+      "deprecated": true,
+      "removed": true,
+      "errorMessage": "is no longer used and is ignored; remove it."
+    },
+    "worktreesDirectory": {
+      "not": {},
+      "deprecated": true,
+      "removed": true,
+      "errorMessage": "is no longer used and is ignored; remove it."
+    }
+  },
+  "$defs": {
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 39,
+      "pattern": "^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$",
+      "errorMessage": "must be a non-empty string of letters, digits and single hyphens (max 39)."
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/]+$",
+      "errorMessage": "must be a bare hostname such as \"github.com\" (no protocol, no slashes)."
+    },
+    "item": {
+      "if": {
+        "type": "string"
+      },
+      "then": {
+        "$ref": "#/$defs/shorthand"
+      },
+      "else": {
+        "type": "object",
+        "errorMessage": "must be a string such as \"repo\" or \"owner/repo\", or an object with a name.",
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "shorthand": {
+      "type": "string",
+      "pattern": "^((?![^/]{40})[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*/)?(?!\\.$)(?!.*\\.\\.)(?!.*\\.(git|wiki)$)[a-zA-Z0-9._-]{1,100}$",
+      "description": "Shorthand repository name: either \"repo\" (expands against the manifest's owner) or \"owner/repo\" (expands against the manifest's host with an inline owner).",
+      "errorMessage": "must be \"repo\" or \"owner/repo\", with the same rules as \"name\" and \"owner\"; for a clone URL, use an object with name and url."
+    },
+    "entry": {
+      "type": "object",
+      "errorMessage": "needs a name and a source: \"url\", \"owner\" or \"local\": true.",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^(?!\\.$)(?!.*\\.\\.)(?!.*\\.(git|wiki)$)[a-zA-Z0-9._-]+$",
+          "description": "Local checkout label (a single path segment under repositoriesDir or workspacesDirectory): no slashes or path traversal. Unique within its own workspace's checkout directory; the same name may appear in different workspaces since their checkouts resolve to different paths.",
+          "errorMessage": "must be 1 to 100 letters, digits, \".\", \"_\" or \"-\", without \"..\", and not end in \".git\" or \".wiki\"."
+        },
+        "local": {
+          "const": true,
+          "description": "Manage a checkout on disk without a remote.",
+          "errorMessage": "must be true when present; remove it from an entry that has a remote."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\s*[^,\\s][^,]*$",
+            "errorMessage": "must be a non-empty string without commas."
+          },
+          "description": "Labels for --tags. Surrounding whitespace is ignored.",
+          "errorMessage": "must be an array of non-empty strings without commas."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional summary displayed by wspace check.",
+          "errorMessage": "must be a string when present."
+        },
+        "owner": {
+          "$ref": "#/$defs/owner",
+          "description": "Expand this entry against the manifest's host instead of providing a url: https://<host>/<owner>/<name>. Mutually exclusive with url."
+        },
+        "url": {
+          "type": "string",
+          "description": "Clone URL for any Git host. Mutually exclusive with owner.",
+          "errorMessage": "must be a non-empty string."
+        },
+        "host": {
+          "$ref": "#/$defs/host",
+          "description": "Hostname override for this entry's owner expansion: https://<host>/<owner>/<name>. Hostname only - no protocol or slashes."
+        },
+        "groups": {
+          "not": {},
+          "deprecated": true,
+          "removed": true,
+          "errorMessage": "is no longer used and is ignored; use \"tags\"."
+        }
+      },
+      "if": {
+        "required": ["local"]
+      },
+      "then": {
+        "properties": {
+          "url": {
+            "not": {},
+            "errorMessage": "cannot be set on an entry with \"local\": true."
+          },
+          "owner": {
+            "not": {},
+            "errorMessage": "cannot be set on an entry with \"local\": true."
+          },
+          "host": {
+            "not": {},
+            "errorMessage": "cannot be set on an entry with \"local\": true."
+          },
+          "path": {
+            "not": {},
+            "errorMessage": "cannot be set on an entry with \"local\": true."
+          }
+        }
+      },
+      "else": {
+        "if": {
+          "required": ["owner"]
+        },
+        "then": {
+          "properties": {
+            "url": {
+              "const": "",
+              "errorMessage": "and \"owner\" are mutually exclusive: use \"url\" for an explicit clone target or \"owner\" to expand against the host."
+            }
+          }
+        },
+        "else": {
+          "required": ["url"],
+          "errorMessage": "needs a name and a source: \"url\", \"owner\" or \"local\": true.",
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 1,
+              "errorMessage": "must be a non-empty string."
+            }
+          }
+        }
+      }
+    }
+  }
+}

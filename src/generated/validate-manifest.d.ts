@@ -1,4 +1,4 @@
-/** One rule of schema/manifest.schema.json that a manifest breaks. */
+/** One rule of src/manifest-schema.source.json that a manifest breaks. */
 export interface SchemaError {
   /** The rule's JSON Schema keyword, such as `type` or `pattern`. */
   keyword: string;
@@ -16,8 +16,8 @@ export interface SchemaError {
     errorMessage?: string;
     /** Set on a field that older manifests may have and wspace ignores. */
     deprecated?: boolean;
-    /** Known fields. A removed one has a `not` that matches everything. */
-    properties?: Record<string, { not?: object }>;
+    /** Known fields, including those that wspace no longer has. */
+    properties?: Record<string, { removed?: boolean }>;
   };
 }
 

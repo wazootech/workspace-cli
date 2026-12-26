@@ -1,4 +1,5 @@
 import { type Repository, resolveRepository } from "./resolve.ts";
+import { escapeControls } from "./terminal-text.ts";
 import type { RepositoryEntry, WorkspaceContext } from "./types.ts";
 
 /** Raw repository entry that passed the schema: a shorthand string or object. */
@@ -16,7 +17,7 @@ function resolveEntry(
     return resolveRepository(context, entry);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${at}: ${message}`);
+    throw new Error(`${at}: ${escapeControls(message)}`);
   }
 }
 

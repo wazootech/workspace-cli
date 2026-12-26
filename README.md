@@ -193,8 +193,8 @@ in manifest order.
   pairing is `wspace sweep && wspace update`. `--dry-run` judges up to eight
   repositories at once; a real run takes them one at a time. See ADR-0006.
 - `wspace validate [--strict] [--deps] [--json]` — validate the manifest without
-  touching any repository. With `--strict`, exit `1` when there are warnings,
-  such as an unknown field. With `--deps`, also audit the release-age delay in every
+  touching any repository. With `--strict`, a warning,
+  such as an unknown field, makes it exit `1`. With `--deps`, also audit the release-age delay in every
   checked-out repo. A first-party package is one in a scope some
   checked-out repo publishes: the `name` in its `jsr.json` or `deno.json`, or in
   its root `package.json` when that is not `private`.
@@ -432,7 +432,7 @@ The manifest's JSON Schema is
 { "$schema": "https://wspace.wazoo.dev/schema.json", "schemaVersion": 4 }
 ```
 
-`wspace` checks manifests with this same schema. Every command warns on stderr
+`wspace` checks manifests with the same rules. Every command warns on stderr
 about a field the schema doesn't have, which is ignored, and suggests the
 closest known one. To make that a failure in CI, use `wspace validate --strict`.
 

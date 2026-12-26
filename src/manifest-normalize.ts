@@ -61,7 +61,9 @@ export function normalizeManifest(
   manifestPath: string,
   onWarning: WarningHandler = () => {},
 ): WorkspaceManifest {
-  assertShape(doc, `Manifest ${manifestPath}`).forEach(onWarning);
+  for (const warning of assertShape(doc, `Manifest ${manifestPath}`)) {
+    onWarning(warning);
+  }
   const context = { host: doc.host ?? "github.com", owner: doc.owner };
   const repositories = normalizeEntries(
     doc.repositories,
@@ -97,9 +99,10 @@ export function normalizeManifest(
 export function validateManifestText(
   raw: string,
   manifestPath: string,
+  onWarning?: WarningHandler,
 ): WorkspaceManifest {
   const parsed = parseManifestText(manifestPath, raw);
-  const normalized = normalizeManifest(parsed, manifestPath);
+  const normalized = normalizeManifest(parsed, manifestPath, onWarning);
   validateManifest(normalized);
   return normalized;
 }

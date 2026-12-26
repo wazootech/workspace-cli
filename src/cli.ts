@@ -65,6 +65,7 @@ export async function run(args: string[]): Promise<number> {
   if (reportConflicts(resolvedTree)) return 2;
 
   const paths = manifestPaths(manifest, manifestPath);
+  let code = 0;
   switch (opts.command) {
     case "path":
       return await pathCmd.run(opts, resolvedTree, paths);
@@ -72,8 +73,7 @@ export async function run(args: string[]): Promise<number> {
       return await workspacesCmd.run(opts, resolvedTree);
     case "validate": {
       // `--deps` audits checkouts, so it continues into the resolved tree below.
-      if (opts.strict && warnings.size > 0) return 1;
-      const code = validateCmd.report(manifest);
+      code = validateCmd.report(manifest, opts.strict ? warnings.size : 0);
       if (!opts.deps) return code;
     }
   }
@@ -82,7 +82,10 @@ export async function run(args: string[]): Promise<number> {
 
   switch (opts.command) {
     case "validate":
-      return await validateDepsCmd.run(opts, resolvedManifest, paths);
+      return Math.max(
+        code,
+        await validateDepsCmd.run(opts, resolvedManifest, paths),
+      );
     case "check":
       return await checkCmd.run(opts, resolvedManifest, paths, g);
     case "install":

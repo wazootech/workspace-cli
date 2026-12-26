@@ -1,11 +1,12 @@
 /**
- * Check a manifest's shape with the published JSON Schema,
- * `schema/manifest.schema.json`. The schema holds the rules and their messages;
+ * Check a manifest's shape with `src/manifest-schema.source.json`, which the
+ * published JSON Schema is made from. It holds the rules and their messages;
  * this module says where each problem is and whether it stops the command.
  */
 import { type SchemaError, validate } from "./generated/validate-manifest.js";
 import { CURRENT_SCHEMA_VERSION } from "./manifest-discovery.ts";
 import { closest } from "./closest.ts";
+import { quote } from "./terminal-text.ts";
 
 /** WarningHandler receives each problem that doesn't stop a command. */
 export type WarningHandler = (message: string) => void;
@@ -36,27 +37,27 @@ function isWarning(error: SchemaError): boolean {
   return data === null && optional;
 }
 
-/** Path to the value or missing field an error is about. */
-function pathOf(error: SchemaError): string[] {
-  // Only known field names and indexes appear here, so nothing is escaped.
-  const path = error.instancePath.split("/").slice(1);
-  if (error.keyword === "additionalProperties") {
-    path.push(String(error.params.additionalProperty));
-  }
-  return path;
-}
-
-/** Write a path the way messages start: `repositories[0]: "tags" `. */
-function describePath(path: string[]): string {
+/**
+ * Say where an error is, the way messages start: `repositories[0]: "tags" `.
+ * In the pointer, a number is always an index, because no known field is named
+ * with digits. An unknown field can have any name, so it is kept apart.
+ */
+function describePlace({ keyword, instancePath, params }: SchemaError): string {
   const isIndex = (part: string) => /^\d+$/.test(part);
-  const last = path.at(-1);
-  const field = last !== undefined && !isIndex(last) ? last : undefined;
-  const parents = field === undefined ? path : path.slice(0, -1);
-  const where = parents
+  const path = instancePath.split("/").slice(1);
+  let field: string | undefined;
+  if (keyword === "additionalProperties") {
+    field = String(params.additionalProperty);
+  } else if (path.length > 0 && !isIndex(path[path.length - 1])) {
+    field = path.pop();
+  }
+  const where = path
     .map((part) => (isIndex(part) ? `[${part}]` : `.${part}`))
     .join("")
     .slice(1);
-  return (where && `${where}: `) + (field === undefined ? "" : `"${field}" `);
+  return (
+    (where && `${where}: `) + (field === undefined ? "" : `${quote(field)} `)
+  );
 }
 
 function explain({
@@ -67,8 +68,12 @@ function explain({
   data,
 }: SchemaError) {
   if (keyword === "additionalProperties") {
+    // Neither a removed field nor one that is already there is a good guess.
     const known = Object.entries(parentSchema.properties ?? {})
-      .filter(([, property]) => !property.not)
+      .filter(
+        ([name, { removed }]) =>
+          !removed && !Object.hasOwn(data as object, name),
+      )
       .map(([name]) => name);
     const guess = closest(String(params.additionalProperty), known);
     return `is not a known field and is ignored.${guess ? ` Did you mean "${guess}"?` : ""}`;
@@ -81,7 +86,7 @@ function explain({
   // Never quote what may be a clone URL: it can hold a password.
   const quotable = /^(pattern|maxLength)$/.test(keyword);
   return quotable && !/[:@]/.test(String(data))
-    ? `${text} Found ${JSON.stringify(data)}.`
+    ? `${text} Found ${quote(data)}.`
     : text;
 }
 
@@ -103,7 +108,7 @@ function findProblems(manifest: unknown): ShapeProblems {
   for (const group of ["errors", "warnings"] as const) {
     for (const error of found) {
       if (isWarning(error) !== (group === "warnings")) continue;
-      const path = describePath(pathOf(error));
+      const path = describePlace(error);
       if (seen.has(path)) continue;
       seen.add(path);
       problems[group].push(path + explain(error));
