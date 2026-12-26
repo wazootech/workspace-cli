@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { writeFile } from "node:fs/promises";
+import process from "node:process";
+import { run } from "@/commands/retire.ts";
+import { readText } from "./helpers.ts";
+import { raw, setup, unexpected } from "./retire_helpers.ts";
+
+/** setTerminal decides whether a stream looks like a terminal during one test. */
+function setTerminal(
+  t: TestContext,
+  stream: NodeJS.ReadStream | NodeJS.WriteStream,
+  isTTY: boolean,
+) {
+  const before = Object.getOwnPropertyDescriptor(stream, "isTTY");
+  Object.defineProperty(stream, "isTTY", { value: isTTY, configurable: true });
+  t.after(() => {
+    if (before) Object.defineProperty(stream, "isTTY", before);
+    else Reflect.deleteProperty(stream, "isTTY");
+  });
+}
+
+/** skipWaiting makes every timer fire at once and returns the requested delays. */
+function skipWaiting(t: TestContext): number[] {
+  const { setTimeout: before } = globalThis;
+  const delays: number[] = [];
+  globalThis.setTimeout = ((callback: () => void, delay: number) => {
+    delays.push(delay);
+    return before(callback, 0);
+  }) as typeof setTimeout;
+  t.after(() => {
+    globalThis.setTimeout = before;
+  });
+  return delays;
+}
+
+/** failure runs a command that must fail and returns its message. */
+async function failure(command: Promise<number>): Promise<string> {
+  try {
+    await command;
+  } catch (error) {
+    assert(error instanceof Error);
+    return error.message;
+  }
+  return assert.fail("the command succeeded");
+}
+
+for (const [stdin, stderr] of [
+  [false, false],
+  [false, true],
+  [true, false],
+])
+  test(`without -y, retire stops unless input and output are a terminal (${stdin}, ${stderr})`, async (t) => {
+    const { file, opts, gh } = await setup(t);
+    setTerminal(t, process.stdin, stdin);
+    setTerminal(t, process.stderr, stderr);
+    const message = await failure(run(opts, gh));
+    assert.match(message, /needs a person's approval/);
+    assert.match(message, /-y only after they approve/);
+    assert.deepEqual(gh.writes, []);
+    assert.equal(await readText(file), raw);
+  });
+
+test("a redirected source stops retirement and says how to finish an earlier one", async (t) => {
+  const { file, opts, gh } = await setup(t, "-y");
+  gh.renamedTo = "elsewhere/project";
+  gh.archived = true;
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /team\/project has moved to elsewhere\/project/);
+  assert.match(message, /`wspace remove demo`/);
+  assert.doesNotMatch(message, /gh repo archive/);
+  assert.deepEqual(gh.writes, []);
+  assert.equal(await readText(file), raw);
+});
+
+test("a transfer that never finishes stops after ten checks", async (t) => {
+  const { file, opts, gh } = await setup(t, "-y");
+  gh.pending = true;
+  const delays = skipWaiting(t);
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /Transfer or archive not confirmed/);
+  assert.match(message, /still in its original organization, but it is now/);
+  assert.match(message, /can take a few minutes/);
+  assert.deepEqual(delays, Array(9).fill(1000));
+  // One check before the transfer, ten after it, and one for the message.
+  assert.equal(gh.destinationLookups, 12);
+  assert.equal(await readText(file), raw);
+});
+
+test("the manifest stays when the moved repository is not archived", async (t) => {
+  const { file, opts, gh } = await setup(t, "-y");
+  gh.ignoreArchive = true;
+  skipWaiting(t);
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /Transfer or archive not confirmed/);
+  assert.match(message, /The transfer succeeded/);
+  assert.match(message, /`gh repo archive history\/project`, then remove/);
+  assert.match(message, /`wspace remove demo`/);
+  assert.equal(await readText(file), raw);
+});
+
+test("a changed archive status invalidates the confirmation", async (t) => {
+  const { opts, gh } = await setup(t);
+  const command = run(opts, gh, async () => {
+    gh.archived = true;
+    return true;
+  });
+  assert.match(await failure(command), /changed during confirmation/);
+  assert.deepEqual(gh.writes, []);
+});
+
+test("a refused transfer says that the repository is archived and not moved", async (t) => {
+  const { file, opts, gh } = await setup(t, "-y");
+  gh.fail = true;
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /HTTP 403/);
+  assert.match(message, /team\/project is still in its original organization/);
+  assert.match(message, /it is now archived/);
+  assert.match(message, /`gh repo unarchive team\/project`/);
+  assert.equal(await readText(file), raw);
+});
+
+test("a refused archive says that nothing changed", async (t) => {
+  const { opts, gh } = await setup(t, "-y");
+  gh.failArchive = true;
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /archive denied/);
+  assert.match(message, /its archive status has not changed/);
+  assert.doesNotMatch(message, /unarchive/);
+});
+
+test("a failed manifest edit after the transfer says how to finish", async (t) => {
+  const { file, opts, gh } = await setup(t, "-y");
+  gh.onTransfer = () => writeFile(file, raw + "\n");
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /Manifest changed/);
+  assert.match(message, /team\/project is now history\/project/);
+  assert.match(message, /`wspace remove demo`/);
+  assert.doesNotMatch(message, /gh repo archive/);
+  assert.equal(await readText(file), raw + "\n");
+
+  // Running it again must give the same advice.
+  assert.match(
+    await failure(run(opts, gh, unexpected)),
+    /`wspace remove demo`/,
+  );
+  assert.equal(gh.writes.length, 2);
+});
+
+test("an unexpected repository at the destination asks for a manual check", async (t) => {
+  const { opts, gh } = await setup(t, "-y");
+  gh.wrongDestination = true;
+  const message = await failure(run(opts, gh, unexpected));
+  assert.match(message, /Check ownership and archive status/);
+  assert.doesNotMatch(message, /wspace remove/);
+});

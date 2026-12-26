@@ -22,6 +22,8 @@ const suites = [
   ["src/repo-", repositories],
   ["src/status", repositories],
   ["src/strays", repositories],
+  ["src/retire", ["retire"]],
+  ["src/commands/retire", ["retire"]],
   ["src/update", [...repositories, "update_detached"]],
   [
     "src/",
@@ -38,6 +40,7 @@ const suites = [
       "path",
       "pool",
       "resolve",
+      "retire",
       "runtime",
       "strays",
       "validate_conflicts",

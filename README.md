@@ -226,14 +226,22 @@ wspace retire old-tool --to acme-archive
 
 The dry run checks admin access, the destination organization and name
 availability. It makes no changes. Review the source, destination and manifest
-path before answering `y`. The default is no. Automation must pass `-y`
-or `--yes` to skip the prompt. All preflight checks still run.
+path before answering `y`. The default is no.
+
+An agent or script needs a person's approval first: show a person the dry run,
+and pass `-y` or `--yes` only after they approve. The flag skips the prompt. All
+preflight checks still run.
 
 GitHub Pages URLs do not redirect. If GitHub refuses an archived transfer,
 the CLI temporarily unarchives the repository and retries once. It verifies
 the destination and archive status before writing the manifest. It checks
 the old URL and warns if the redirect cannot be verified. Private repositories
 use the authenticated GitHub API for this check.
+
+The repository is archived before it is transferred. If a step fails, the error
+says where the repository is, whether it is archived, and what to do next. When
+the transfer succeeded but a later step failed, don't run `retire` again: check
+that the repository is archived, then run `wspace remove <repo>`.
 
 The local checkout stays on disk. Review and commit the manifest separately.
 If a transfer fails or times out, check both organizations before retrying.

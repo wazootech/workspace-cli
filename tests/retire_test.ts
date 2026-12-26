@@ -1,87 +1,10 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
-import { rm, writeFile } from "node:fs/promises";
-import { join } from "@std/path";
+import { test } from "node:test";
+import { writeFile } from "node:fs/promises";
 import { parseCliArgs } from "@/cli-args.ts";
 import { run } from "@/commands/retire.ts";
-import type { GitRunner } from "@/git.ts";
-import { makeTempDir, readText } from "./helpers.ts";
-
-const raw = `{
-  "owner": "acme",
-  "repositories": [
-    "keep",
-    {"name":"demo", "url":"git@github.com:team/project.git"}
-  ]
-}`;
-const source = "team/project";
-const destination = "history/project";
-
-class GitHub implements GitRunner {
-  writes: string[] = [];
-  archived = false;
-  moved = false;
-  admin = true;
-  occupied = false;
-  rejectArchived = false;
-  fail = false;
-  id = 7;
-  wrongDestination = false;
-  missingOrg = false;
-  checkedRedirect = false;
-  async run(args: string[]) {
-    assert.deepEqual(args.slice(0, 3), ["api", "--hostname", "github.com"]);
-    const [, , , path, , method, , field] = args;
-    const ok = (body: unknown) => ({
-      code: 0,
-      stdout: JSON.stringify(body),
-      stderr: "",
-    });
-    const error = (stderr: string) => ({ code: 1, stdout: "", stderr });
-    if (method) this.writes.push(`${method} ${path} ${field}`);
-    if (this.moved && path === "repos/" + source) this.checkedRedirect = true;
-    if (path === "orgs/history" && this.missingOrg)
-      return error("gh: Not Found (HTTP 404)");
-    if (path === "orgs/history") return ok({ login: "history" });
-    if (path === `repos/${destination}` && !this.moved && !this.occupied)
-      return error("gh: Not Found (HTTP 404)");
-    if (method === "POST") {
-      if (this.rejectArchived && this.archived)
-        return error("gh: Cannot transfer an archived repository (HTTP 422)");
-      if (this.fail) return error("gh: transfer denied (HTTP 403)");
-      this.moved = true;
-      return ok({});
-    }
-    if (method === "PATCH") this.archived = field === "archived=true";
-    return ok({
-      id:
-        this.wrongDestination && path === "repos/" + destination ? 31 : this.id,
-      full_name: this.moved ? destination : source,
-      archived: this.archived,
-      has_pages: true,
-      private: true,
-      permissions: { admin: this.admin },
-    });
-  }
-}
-async function setup(t: TestContext, ...flags: string[]) {
-  const root = await makeTempDir();
-  t.after(() => rm(root, { recursive: true, force: true }));
-  const file = join(root, "workspace.json");
-  await writeFile(file, raw);
-  const opts = parseCliArgs([
-    "retire",
-    "demo",
-    "--to",
-    "history",
-    "--manifest",
-    file,
-    ...flags,
-  ]);
-  return { file, opts, gh: new GitHub() };
-}
-const unexpected = async (): Promise<boolean> =>
-  assert.fail("unexpected confirmation");
+import { readText } from "./helpers.ts";
+import { raw, setup, unexpected } from "./retire_helpers.ts";
 
 test("retire rejects unknown or misleading flags", () => {
   for (const args of [

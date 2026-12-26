@@ -29,7 +29,8 @@ Options:
   --visibility <v>    add: visibility used with --create (private|public; default private)
   --json              Machine-readable output
   --to <org>          retire: archive and transfer to this GitHub organization
-  -y, --yes           retire: skip confirmation after preflight checks
+  -y, --yes           retire: skip the prompt; an agent needs a person's
+                      approval first
   --dry-run           Preview write operations; changes nothing on disk or on a remote
   --workspace <name>  Scope command to a specific sub-workspace (by name)
   --parallel          install: clone up to four repositories at once

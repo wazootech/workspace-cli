@@ -9,6 +9,7 @@ import { validateManifestText } from "@/manifest-normalize.ts";
 import { validateOwnerSegment, validateRepositoryName } from "@/names.ts";
 import { printRows } from "@/output.ts";
 import { preflight } from "@/retire-github.ts";
+import { explainFailure } from "@/retire-recovery.ts";
 import { checkRedirect, retireRemote } from "@/retire-transfer.ts";
 import { readTextFile, terminalLines, writeTextFile } from "@/runtime.ts";
 
@@ -16,7 +17,7 @@ async function confirm() {
   const lines = terminalLines();
   if (!lines)
     throw new Error(
-      "Retirement requires an interactive terminal. Review --dry-run first, then use -y to confirm.",
+      "Retirement needs a person's approval, and there is no interactive terminal to ask in. Show a person the --dry-run output, and pass -y only after they approve.",
     );
   console.error("Proceed with retirement? [y/N]");
   try {
@@ -77,7 +78,7 @@ export async function run(
   approve = confirm,
 ): Promise<number> {
   const { name, to, source, path, updated, unchanged } = await prepare(opts);
-  const plan = await preflight(gh, source, to);
+  const plan = await preflight(gh, source, to, name);
   const { repo, destination } = plan;
   console.error(
     `Archive ${repo.full_name} and transfer ownership to ${destination}. Remove "${name}" from ${path}. The local checkout stays on disk.`,
@@ -90,7 +91,7 @@ export async function run(
       return 1;
     }
     if (!opts.yes) {
-      const fresh = await preflight(gh, source, to);
+      const fresh = await preflight(gh, source, to, name);
       if (
         fresh.repo.id !== repo.id ||
         fresh.repo.has_pages !== repo.has_pages ||
@@ -106,10 +107,9 @@ export async function run(
       await unchanged();
       await writeTextFile(path, updated);
     } catch (error) {
-      console.error(
-        `Check ownership and archive status at ${source} and ${destination} before retrying. Review ${path}.`,
-      );
-      throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      const advice = await explainFailure(gh, plan, name, path);
+      throw new Error(`${reason}\n${advice}`, { cause: error });
     }
     await checkRedirect(gh, plan);
   }
