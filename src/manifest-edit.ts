@@ -9,6 +9,7 @@ export class ManifestEditError extends Error {}
 /** Entry forms accepted by add/remove, mirroring schema v4 authoring. */
 export type NewEntry =
   | { kind: "shorthand"; raw: string }
+  | { kind: "local"; name: string }
   | { kind: "object"; name: string; url: string };
 
 export type ManifestCollection = "repositories" | "workspaces";
@@ -16,6 +17,8 @@ export type ManifestCollection = "repositories" | "workspaces";
 /** Render an entry as it is written into .json manifests. */
 export function formatEntry(entry: NewEntry): string {
   if (entry.kind === "shorthand") return JSON.stringify(entry.raw);
+  if (entry.kind === "local")
+    return JSON.stringify({ name: entry.name, local: true });
   return `{ "name": ${JSON.stringify(entry.name)}, "url": ${JSON.stringify(
     entry.url,
   )} }`;

@@ -17,6 +17,8 @@ export async function run(
     dryRun: opts.dryRun,
     deleteRemote: opts.deleteRemote,
     force: opts.force,
+    // Unscoped: a local checkout is kept whatever part is being swept.
+    registered: manifest.repositories,
     // Scoped runs leave the root out: sweep only what was asked for.
     includeRoot: opts.workspace === undefined && !opts.tags,
     // Squash- and rebase-merged PRs leave nothing a local proof can see; ask

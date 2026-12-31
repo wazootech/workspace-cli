@@ -57,12 +57,16 @@ export function classifyState(input: ClassifyInput): {
 async function trackingState(
   g: GitRunner,
   repoPath: string,
-  { branch, upstream, aheadBehind }: RepoInspection,
+  { branch, upstream, aheadBehind, unambiguousOriginRef }: RepoInspection,
 ): Promise<
   Pick<ClassifyInput, "upstream" | "upstreamRefExists" | "aheadBehind">
 > {
   if (!branch) return {};
-  if (aheadBehind && upstream === `origin/${branch}`) {
+  if (
+    aheadBehind &&
+    upstream === `origin/${branch}` &&
+    unambiguousOriginRef === `refs/remotes/${upstream}`
+  ) {
     return { upstream, upstreamRefExists: true, aheadBehind };
   }
   const configured = await configuredUpstream(g, repoPath, branch);
@@ -82,13 +86,13 @@ export async function repoStatus(
   g: GitRunner,
   repository: RepositoryEntry,
   repoPath: string,
-  inspectOpts: InspectOptions = {},
+  { local = repository.local, ignoreUntracked }: InspectOptions = {},
   inspection?: RepoInspection,
 ): Promise<RepoStatus> {
   const base = { name: repository.name, path: repoPath };
   // Callers that already inspected (e.g. the workspace root, whose git-ness
   // gates inclusion) pass the inspection through so it is computed once.
-  inspection ??= await inspectRepo(g, repoPath, inspectOpts);
+  inspection ??= await inspectRepo(g, repoPath, { local, ignoreUntracked });
 
   if (!inspection.exists) {
     return { ...base, state: "MISSING" };
@@ -112,6 +116,7 @@ export async function repoStatus(
 
   try {
     const { branch, defaultBranch: defaultBr, dirty } = inspection;
+    if (local) return { ...base, branch, state: dirty ? "DIRTY" : "CLEAN" };
     const tracking = await trackingState(g, repoPath, inspection);
     const classified = classifyState({
       dirty,

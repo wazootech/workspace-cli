@@ -1,3 +1,4 @@
+import type { ResolvedWorkspace } from "@/types.ts";
 import { SystemGit } from "@/git.ts";
 import { CliHelp, parseCliArgs } from "@/cli-args.ts";
 import {
@@ -6,6 +7,7 @@ import {
   manifestPaths,
   resolveWorkspaceTree,
 } from "@/manifest.ts";
+import { type WarningHandler, warnOnStderr } from "@/manifest-shape.ts";
 import { cliArgs, exit } from "@/runtime.ts";
 import { flattenResolved, resolveManifestPath } from "@/shared.ts";
 import type { CliOptions } from "@/shared.ts";
@@ -15,6 +17,7 @@ import * as checkCmd from "@/commands/check.ts";
 import * as initCmd from "@/commands/init.ts";
 import * as installCmd from "@/commands/install.ts";
 import * as pathCmd from "@/commands/path.ts";
+import * as retireCmd from "@/commands/retire.ts";
 import * as removeCmd from "@/commands/remove.ts";
 import * as sweepCmd from "@/commands/sweep.ts";
 import * as updateCmd from "@/commands/update.ts";
@@ -34,12 +37,20 @@ export async function run(args: string[]): Promise<number> {
       // add/remove edit the manifest file itself and produce their own
       // friendly errors when it is missing or malformed.
       return await addCmd.run(opts);
+    case "retire":
+      return await retireCmd.run(opts);
     case "remove":
       return await removeCmd.run(opts);
   }
 
   const manifestPath = await resolveManifestPath(opts);
-  const manifest = await loadManifest(manifestPath);
+  // install resolves the tree more than once; say each thing once.
+  const warnings = new Set<string>();
+  const warn: WarningHandler = (message) => {
+    if (!warnings.has(message)) warnOnStderr(message);
+    warnings.add(message);
+  };
+  const manifest = await loadManifest(manifestPath, warn);
   const g = new SystemGit();
 
   // validate checks the manifest alone first, then falls through to the same
@@ -49,21 +60,12 @@ export async function run(args: string[]): Promise<number> {
 
   // Every command below resolves once; detected sub-workspaces reflect
   // whatever is currently on disk.
-  const resolvedTree = await resolveWorkspaceTree(manifest, manifestPath);
+  const resolvedTree = await resolveWorkspaceTree(manifest, manifestPath, warn);
 
-  // Detect conflicts.
-  const conflicts = detectConflicts(resolvedTree);
-  if (conflicts.length > 0) {
-    console.error("ERROR: Duplicate repository checkouts across workspaces:");
-    for (const c of conflicts) {
-      console.error(
-        `  "${c.repoName}" at ${c.path} claimed by: ${c.claimedBy.join(", ")}`,
-      );
-    }
-    return 2;
-  }
+  if (reportConflicts(resolvedTree)) return 2;
 
   const paths = manifestPaths(manifest, manifestPath);
+  let code = 0;
   switch (opts.command) {
     case "path":
       return await pathCmd.run(opts, resolvedTree, paths);
@@ -71,7 +73,7 @@ export async function run(args: string[]): Promise<number> {
       return await workspacesCmd.run(opts, resolvedTree);
     case "validate": {
       // `--deps` audits checkouts, so it continues into the resolved tree below.
-      const code = validateCmd.report(manifest);
+      code = validateCmd.report(manifest, opts.strict ? warnings.size : 0);
       if (!opts.deps) return code;
     }
   }
@@ -80,11 +82,14 @@ export async function run(args: string[]): Promise<number> {
 
   switch (opts.command) {
     case "validate":
-      return await validateDepsCmd.run(opts, resolvedManifest, paths);
+      return Math.max(
+        code,
+        await validateDepsCmd.run(opts, resolvedManifest, paths),
+      );
     case "check":
       return await checkCmd.run(opts, resolvedManifest, paths, g);
     case "install":
-      return await installConverged(opts, manifest, manifestPath, g);
+      return await installConverged(opts, resolvedTree, manifestPath, g, warn);
     case "update":
       return await updateCmd.run(opts, resolvedManifest, paths, g);
     case "sweep":
@@ -94,32 +99,52 @@ export async function run(args: string[]): Promise<number> {
   }
 }
 
+function reportConflicts(resolvedTree: ResolvedWorkspace): boolean {
+  const conflicts = detectConflicts(resolvedTree);
+  if (conflicts.length > 0) {
+    console.error("ERROR: Duplicate repository checkouts across workspaces:");
+    for (const c of conflicts) {
+      console.error(
+        `  "${c.repoName}" at ${c.path} claimed by: ${c.claimedBy.join(", ")}`,
+      );
+    }
+    return true;
+  }
+  return false;
+}
+
 async function installConverged(
   opts: CliOptions,
-  rootManifest: Awaited<ReturnType<typeof loadManifest>>,
+  initialTree: ResolvedWorkspace,
   manifestPath: string,
   g: SystemGit,
+  warn: WarningHandler,
 ): Promise<number> {
-  let tree = await resolveWorkspaceTree(rootManifest, manifestPath);
-  let code = await installCmd.run(
+  const rootManifest = initialTree.root;
+  let tree = initialTree;
+  const first = await installCmd.installPass(
     opts,
     flattenResolved(tree, rootManifest),
     manifestPaths(rootManifest, manifestPath),
     g,
   );
-  if (code !== 0 || opts.dryRun || opts.positional.length > 0) return code;
+  let { code } = first;
+  if (first.stop || opts.dryRun || opts.positional.length > 0) return code;
 
-  for (let pass = 0; pass < 32; pass++) {
-    const next = await resolveWorkspaceTree(rootManifest, manifestPath);
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const next = await resolveWorkspaceTree(rootManifest, manifestPath, warn);
+    if (reportConflicts(next)) return 2;
     if (next.repositories.length === tree.repositories.length) return code;
     tree = next;
-    code = await installCmd.run(
+    const pass = await installCmd.installPass(
       opts,
       flattenResolved(tree, rootManifest),
       manifestPaths(rootManifest, manifestPath),
       g,
     );
-    if (code !== 0) return code;
+    // A missing local checkout still fails the install, once the rest is done.
+    code = Math.max(code, pass.code);
+    if (pass.stop) return code;
   }
   throw new Error(
     "Workspace resolution did not converge after 32 install passes",

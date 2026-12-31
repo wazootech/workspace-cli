@@ -1,6 +1,7 @@
 import { type GitRunner, SystemGit } from "@/git.ts";
 import { createGitHubRepo } from "@/remote.ts";
 import { BARE_DEFAULT_HOST } from "@/resolve.ts";
+import type { RemoteRepositoryEntry } from "@/types.ts";
 import type { CliOptions, EditRow } from "@/shared.ts";
 
 /** The programs `add --create` runs, replaceable in tests. */
@@ -15,7 +16,7 @@ export interface CreateRunners {
  * real run does, but creates nothing. Returns the rows to print, or an error.
  */
 export async function createMissingRemote(
-  repository: { name: string; url: string },
+  repository: RemoteRepositoryEntry,
   host: string,
   opts: Pick<CliOptions, "dryRun" | "visibility">,
   runners: CreateRunners = { git: new SystemGit(), gh: new SystemGit("gh") },

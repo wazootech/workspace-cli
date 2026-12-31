@@ -82,8 +82,9 @@ export async function checkoutDefaultBranch(
   g: GitRunner,
   repoPath: string,
   status: Promise<CheckoutStatus>,
-): Promise<string | undefined> {
+): Promise<{ name?: string; unambiguous: boolean }> {
   const onDisk = await readOriginHead(repoPath);
-  if (onDisk !== undefined && (await status).error === undefined) return onDisk;
-  return await defaultBranch(g, repoPath);
+  if (onDisk !== undefined && (await status).error === undefined)
+    return { name: onDisk, unambiguous: true };
+  return { name: await defaultBranch(g, repoPath), unambiguous: false };
 }

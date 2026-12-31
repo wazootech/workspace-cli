@@ -79,8 +79,6 @@ Accepted trade-offs:
 - `wspace` is declared in `deno.json`; the documented install is
   `deno install -g --name wspace jsr:@wazoo/workspace`; `deno task build` emits
   `wspace` (`wspace.exe` on Windows).
-- The packaged agent skill is `wspace` (`skills/wspace/`), installed via
-  `npx skills add wazootech/workspace-cli@wspace`.
 - All usage lines, error messages, docs, hooks, and CI references read
   `wspace <command>`.
 - Stale `works` binaries and shims on developer machines are removed when

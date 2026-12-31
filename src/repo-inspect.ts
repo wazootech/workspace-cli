@@ -16,6 +16,8 @@ export interface RepoInspection {
   isGit: boolean;
   branch?: string;
   defaultBranch?: string;
+  /** Full origin ref when no local ref can share its short name. */
+  unambiguousOriginRef?: string;
   /** Upstream and distance as `git status` reported them. */
   upstream?: string;
   aheadBehind?: AheadBehind;
@@ -31,6 +33,7 @@ export interface RepoInspection {
  * workspace contents rather than a signal of user work.
  */
 export interface InspectOptions {
+  local?: boolean;
   ignoreUntracked?: boolean;
 }
 
@@ -72,10 +75,11 @@ export async function inspectRepo(
   }
 
   const statusRead = checkoutStatus(g, repoPath, opts);
-  const [status, defaultBranchName] = await Promise.all([
+  const [status, defaultBranch] = await Promise.all([
     statusRead,
-    checkoutDefaultBranch(g, repoPath, statusRead),
+    opts.local ? undefined : checkoutDefaultBranch(g, repoPath, statusRead),
   ]);
+  const defaultBranchName = defaultBranch?.name;
   const defaultBranchCheckedOutInWorktree =
     defaultBranchName !== undefined &&
     status.branch !== defaultBranchName &&
@@ -86,6 +90,9 @@ export async function inspectRepo(
     isGit: true,
     branch: status.branch,
     defaultBranch: defaultBranchName,
+    unambiguousOriginRef: defaultBranch?.unambiguous
+      ? `refs/remotes/origin/${defaultBranchName}`
+      : undefined,
     upstream: status.upstream,
     aheadBehind: status.aheadBehind,
     dirty: status.dirty,

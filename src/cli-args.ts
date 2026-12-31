@@ -1,4 +1,5 @@
 import { parseArgs } from "@std/cli/parse-args";
+import { parseForks, parseLocal, parseTags } from "@/cli-flags.ts";
 import type { CliOptions } from "@/cli-options.ts";
 import { usage } from "@/usage.ts";
 
@@ -8,6 +9,7 @@ const COMMANDS = [
   "install",
   "add",
   "remove",
+  "retire",
   "path",
   "update",
   "sweep",
@@ -22,23 +24,21 @@ const COMMAND_ALIASES: Record<string, string> = {
 /** CliHelp signals a successful help request. */
 export class CliHelp extends Error {}
 
-function parseTags(command: string, values: string[]): string[] | undefined {
-  if (!values.length) return undefined;
-  if (!["check", "install", "update", "sweep"].includes(command)) {
-    throw new Error(`--tags is not supported by ${command}`);
-  }
-  const tags = values.flatMap((value) =>
-    value.split(",").map((tag) => tag.trim()),
-  );
-  if (tags.includes("")) throw new Error("--tags requires non-empty tags");
-  return tags;
-}
-
 /** parseCliArgs validates command-line options before running a command. */
 export function parseCliArgs(args: string[]): CliOptions {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg.startsWith("--parallel="))
+      throw new Error(
+        "--parallel takes no value. Use --forks <N> with --parallel.",
+      );
+  }
   const parsed = parseArgs(args, {
     boolean: [
+      "local",
       "help",
+      "yes",
+      "parallel",
       "json",
       "stale",
       "dry-run",
@@ -53,6 +53,8 @@ export function parseCliArgs(args: string[]): CliOptions {
     collect: ["tags"],
     string: [
       "tags",
+      "to",
+      "forks",
       "manifest",
       "workspace",
       "host",
@@ -61,7 +63,7 @@ export function parseCliArgs(args: string[]): CliOptions {
       "name",
       "visibility",
     ],
-    alias: { h: "help" },
+    alias: { h: "help", y: "yes" },
   });
   if (parsed.help) {
     usage();
@@ -77,7 +79,20 @@ export function parseCliArgs(args: string[]): CliOptions {
     usage();
     throw new Error(`Unknown or missing command: ${positional[0] ?? "(none)"}`);
   }
+  if (command === "retire") {
+    for (const arg of args) {
+      if (
+        arg.startsWith("-") &&
+        !/^(?:-y|--yes|--json|--dry-run|--(?:manifest|to)(?:=.*)?)$/.test(arg)
+      )
+        throw new Error(`Unsupported retire option: ${arg}`);
+    }
+  } else if (parsed.yes || parsed.to !== undefined) {
+    throw new Error("--to and --yes require retire");
+  }
   return {
+    ...(command === "retire" && { to: parsed.to, yes: parsed.yes }),
+    local: parseLocal(command, parsed),
     command,
     subcommand: positional[1],
     manifestPath: parsed.manifest,
@@ -91,6 +106,7 @@ export function parseCliArgs(args: string[]): CliOptions {
     dryRun: parsed["dry-run"] ?? false,
     positional: positional.slice(1),
     workspace: parsed.workspace,
+    forks: parseForks(command, parsed.parallel, parsed.forks),
     tags: parseTags(command, parsed.tags),
     asWorkspace: parsed["as-workspace"] ?? false,
     deleteRemote: parsed["delete-remote"] ?? false,

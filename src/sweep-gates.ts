@@ -34,7 +34,12 @@ export async function hasUncommittedWork(
 
 /** Why a worktree is left alone before any merge proof is looked for. */
 export interface Hold {
-  kind: "SKIP_LOCKED" | "SKIP_DIRTY" | "SKIP_UNREADABLE";
+  kind:
+    | "SKIP_LOCKED"
+    | "SKIP_DIRTY"
+    | "SKIP_UNREADABLE"
+    | "SKIP_NESTED_REPO"
+    | "SKIP_OUTSIDE_LINK";
   detail: string;
 }
 

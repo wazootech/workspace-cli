@@ -21,6 +21,13 @@
   to install dependencies and run format, lint, type, and test checks. Run
   `bun run build` to compile the `wspace` binary. See [Development](#development).
 
+## When to use wspace
+
+Use `wspace` when a change spans repositories or you need to check the whole
+workspace. Start with `wspace check --json` to find missing or dirty checkouts.
+Run `wspace install` to clone missing repositories and `wspace update` to
+refresh clean default branches. Use `git worktree add` to isolate feature work.
+
 ## Design principles
 
 - Use Git commands and standard checkout directories. Define the workspace
@@ -41,7 +48,7 @@
   repository is dirty, diverged, missing, or otherwise out of sync.
   `FEATURE_CLEAN` and `UNMANAGED` stray warnings also exit `0`.
   `wspace check --strict` treats every stray as a failure.
-- A checkout on its default branch is `CLEAN` when the working tree is clean
+- A remote checkout on its default branch is `CLEAN` when the working tree is clean
   and the branch matches its upstream. A local commit changes `DIRTY` to
   `DIVERGED` (`N ahead, 0 behind`), and the check still exits `1`. To get back to
   `CLEAN`, push and merge the work into the remote default branch, then run
@@ -82,17 +89,25 @@ in manifest order.
   and `update` leaves it alone (`INVALID`). So is one whose `.git` directory git
   does not accept (for example with `HEAD` missing), where git would otherwise
   answer for an enclosing repository; `sweep` removes nothing for it.
-- `wspace init [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
+- `wspace init [--local] [--host <host>] [--owner <owner>] [--dry-run] [<repo...>]` —
   one-time scaffold for an empty directory: writes a fresh `workspace.json`
   (schema v4) with optional host/owner and seeded shorthand entries, and creates
   the standard `repos/` directory. Fails closed if any manifest already exists.
-- `wspace install [<repo...>]` — clone missing repositories from the manifest
+- `wspace install [<repo...>] [--parallel [--forks <N>]]` — clone missing repositories from the manifest
   (or only a specified subset of repos). Prints a warning that fresh clones lack
   gitignored files and repo-specific setup. A path that exists but is not a Git
   repository reports `PATH_BLOCKED`; `--force` clears it first, but only when it
   is an empty directory (or a tree of empty directories). `--force --dry-run`
   previews with `WOULD_CLEAR`.
-- `wspace add [<name>] [--url <url>] [--name <n>] [--as-workspace] [--create]
+  By default, clones run one at a time. Use `wspace install --parallel` for up
+  to four at once. Set a different limit with `wspace install --parallel --forks 8`.
+  The limit must be a positive integer. Each pass finishes before child
+  workspaces are discovered. Results stay in manifest order.
+  A blocked path does not stop other clones. In either mode, a checkout
+  conflict discovered on a later pass exits with code 2.
+  If a parallel clone fails, active tasks finish and queued entries report
+  `SKIPPED`. Use `--dry-run` to preview all selected entries without cloning.
+- `wspace add [<name>] [--local] [--url <url>] [--name <n>] [--as-workspace] [--create]
 [--visibility <public|private>] [--dry-run]`
   — append an entry to the manifest: a bare or `owner/name` shorthand string, or
   an object entry via `--url` (name defaults to the URL basename, overridable
@@ -102,9 +117,13 @@ in manifest order.
   by default). `--dry-run` prints `WOULD_ADD` without writing the manifest.
   With `--create`, the preview still runs `git ls-remote` and prints
   `WOULD_CREATE_REMOTE` for a missing repository without calling `gh`.
-  Run `wspace install <name>` after adding the entry to clone it.
+  Use `--local` for a checkout without a remote. For remote entries, run
+  `wspace install <name>` to clone the repository.
 - `wspace remove <repo> [--dry-run]` — delete the entry whose effective name
   matches. Surgical edit; local checkouts are never deleted.
+- `wspace retire <repo> --to <org> [--dry-run] [-y]` — archive a GitHub.com
+  repository, transfer ownership and remove its manifest entry.
+  See [Retiring a repository](#retiring-a-repository).
 - `wspace path <query> [--json] [--workspace <name>]` — print one directory's absolute path, for
   `cd "$(wspace path workspace-cli)"`. Use `--workspace` to search only the named
   sub-workspace. An unknown workspace exits `1`. When exactly one checkout that the
@@ -147,12 +166,19 @@ in manifest order.
   a fast-forward or merge-commit branch whose reflog is disabled or expired.
   `SKIP_LOCKED` is a locked worktree, and `SKIP_UNREADABLE` one whose
   cleanliness git cannot tell, such as a broken index, a missing directory or a
-  directory it cannot open. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
-  `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_DETACHED`,
+  directory it cannot open. `SKIP_NESTED_REPO` is a worktree that holds another
+  Git repository, even in an ignored folder such as `repos/`, and names it. Move
+  or delete that repository first. On Windows, `SKIP_OUTSIDE_LINK` is one with a
+  junction (or absolute link) to a directory outside it, because Git for Windows
+  empties the directory a junction points to. Refusals (`SKIP_NOT_MERGED`, `SKIP_NO_WORK`,
+  `SKIP_DIRTY`, `SKIP_LOCKED`, `SKIP_UNREADABLE`, `SKIP_NESTED_REPO`,
+  `SKIP_OUTSIDE_LINK`, `SKIP_LOCAL`, `SKIP_DETACHED`,
   `SKIP_DEFAULT`, `SKIP_MOVED`, `SKIP_REMOTE_UNPROVEN`) are reported rather than
   fatal, so the exit code is non-zero only when a mutation actually broke;
   `--strict` promotes refusals too. `--force` overrides the merge-proof and
-  clean-tree gates, including `SKIP_NO_WORK`, but never a lock. A worktree
+  clean-tree gates, including `SKIP_NO_WORK`, but never a lock, a local entry, a nested
+  repository or an outside link. Submodules are the exception: `--force` deletes
+  them with any unpushed commits and uncommitted work. A worktree
   without its own `.git` entry is `SKIP_UNREADABLE` even with `--force`,
   because git may report the enclosing repository's status. A directory is
   purged only after git began removing it and could not finish; when git refuses,
@@ -166,8 +192,9 @@ in manifest order.
   `SKIP_REMOTE_UNPROVEN`. Fast-forwards are left to `wspace update`, so the usual
   pairing is `wspace sweep && wspace update`. `--dry-run` judges up to eight
   repositories at once; a real run takes them one at a time. See ADR-0006.
-- `wspace validate [--deps] [--json]` — validate the manifest without touching
-  any repository. With `--deps`, also audit the release-age delay in every
+- `wspace validate [--strict] [--deps] [--json]` — validate the manifest without
+  touching any repository. With `--strict`, a warning,
+  such as an unknown field, makes it exit `1`. With `--deps`, also audit the release-age delay in every
   checked-out repo. A first-party package is one in a scope some
   checked-out repo publishes: the `name` in its `jsr.json` or `deno.json`, or in
   its root `package.json` when that is not `private`.
@@ -186,6 +213,40 @@ in manifest order.
 - `wspace workspaces [--json]` — list discovered sub-workspaces with repo
   counts. `check`, `install`, and `update` accept `--workspace <name>` to scope
   the command to one sub-workspace.
+
+## Retiring a repository
+
+Use `remove` to change workspace membership alone. Use `retire` only when
+the destination organization should own the archived repository. Sign in
+with `gh` using an account with source admin and destination creation rights.
+
+```sh
+wspace retire old-tool --to acme-archive --dry-run
+wspace retire old-tool --to acme-archive
+```
+
+The dry run checks admin access, the destination organization and name
+availability. It makes no changes. Review the source, destination and manifest
+path before answering `y`. The default is no.
+
+An agent or script needs a person's approval first: show a person the dry run,
+and pass `-y` or `--yes` only after they approve. The flag skips the prompt. All
+preflight checks still run.
+
+GitHub Pages URLs do not redirect. If GitHub refuses an archived transfer,
+the CLI temporarily unarchives the repository and retries once. It verifies
+the destination and archive status before writing the manifest. It checks
+the old URL and warns if the redirect cannot be verified. Private repositories
+use the authenticated GitHub API for this check.
+
+The repository is archived before it is transferred. If a step fails, the error
+says where the repository is, whether it is archived, and what to do next. When
+the transfer succeeded but a later step failed, don't run `retire` again: check
+that the repository is archived, then run `wspace remove <repo>`.
+
+The local checkout stays on disk. Review and commit the manifest separately.
+If a transfer fails or times out, check both organizations before retrying.
+The repository may already be archived or the transfer may still be pending.
 
 ## Repository tags
 
@@ -224,7 +285,7 @@ root and unmanaged checkouts.
 A manifest keeps ordinary repositories and workspace repositories in separate
 arrays. Workspace checkouts live in `workspacesDirectory` when it is set;
 otherwise they share `repositoriesDir` with ordinary repositories. Both arrays
-accept the same shorthand and object entry forms. A `workspaces` entry is cloned
+accept the same shorthand and object entry forms. A `workspaces` entry lives
 at `<workspacesDirectory>/<name>` (or `<repositoriesDir>/<name>` when unset) and
 must contain a valid `workspace.json` manifest. Child repository checkouts use
 that manifest's `repositoriesDir`, which defaults to `repos/`.
@@ -243,6 +304,28 @@ that manifest's `repositoriesDir`, which defaults to `repos/`.
 Schema v4 accepts `repositoriesDir` as an optional alias for
 `repositoriesDirectory`. If both keys are set, `repositoriesDir` takes
 precedence. If neither is set, checkouts go under `repos`.
+
+To manage checkouts without a remote, use `--local` with `init` or `add`.
+
+```sh
+wspace init --local notes
+git init repos/notes
+git init repos/tools
+wspace add tools --local
+wspace check
+```
+
+Each entry looks like `{ "name": "notes", "local": true }`. It uses the
+configured checkout directory and ignores the workspace owner. Omit
+`url`, `owner` and `host` on the entry. Names must still be unique.
+
+`check` reports a local checkout as `CLEAN` if it has no uncommitted changes.
+Untracked files count as changes. A missing checkout is
+`MISSING`: restore it manually, because there is no remote to clone from.
+`install` still installs everything else, child workspaces included, and then
+exits `1`, as `check` does. `update` skips local entries. `sweep` never removes
+one, even with `--force`: a local entry that is a linked worktree of another
+repository reports `SKIP_LOCAL`.
 
 Shorthand rules: `owner/name` overrides the top-level `owner` per entry; exactly
 one slash is allowed; and `url` and `owner` are mutually exclusive on object
@@ -349,26 +432,12 @@ The manifest's JSON Schema is
 { "$schema": "https://wspace.wazoo.dev/schema.json", "schemaVersion": 4 }
 ```
 
+`wspace` checks manifests with the same rules. Every command warns on stderr
+about a field the schema doesn't have, which is ignored, and suggests the
+closest known one. To make that a failure in CI, use `wspace validate --strict`.
+
 The old address, `https://wazootech.github.io/workspace-cli/schema.json`, still
 serves a copy, and every other path there redirects to `wspace.wazoo.dev`.
-
-## Agent skills
-
-The [`wspace` agent skill](skills/wspace/SKILL.md) guides coding agents through
-multi-repo work in Claude Code, Cursor, OpenCode, Gemini, and other tools.
-
-- Use a linked worktree for changes and keep the canonical checkout clean.
-- Run `wspace check --json` to discover workspace state in one command.
-- Verify each step against a concrete result, such as a clean worktree, passing
-  CI, or a merged pull request.
-- Use the goal loop for multi-repo work. Stop at deploy, publish, and approval
-  steps that require human action.
-- Batch related commands, pass plans between phases, and look up command
-  syntax in the reference files as needed.
-
-```bash
-npx skills add wazootech/workspace-cli@wspace
-```
 
 ## Install
 

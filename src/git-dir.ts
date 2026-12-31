@@ -46,6 +46,14 @@ export async function skipsGitDir(
     () => false,
   );
   if (isFile) return false;
+  return !(await resolvesGitDir(g, repoPath));
+}
+
+/** resolvesGitDir checks both directories and worktree pointer files without walking up. */
+export async function resolvesGitDir(
+  g: GitRunner,
+  repoPath: string,
+): Promise<boolean> {
   const args = ["rev-parse", "--resolve-git-dir", ".git"];
-  return (await g.run(args, repoPath)).code !== 0;
+  return (await g.run(args, repoPath)).code === 0;
 }

@@ -117,6 +117,7 @@ export async function planUpdate(
       async (repository): Promise<UpdateAction> => {
         const { name, error } = repository;
         if (error) return { kind: "INVALID", name, detail: error };
+        if (repository.local) return { kind: "SKIP_LOCAL", name };
         const repoPath = resolveRepositoryPath(repository, paths);
         return await planRepoUpdate(g, name, repoPath, dryRun);
       },

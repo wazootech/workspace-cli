@@ -28,6 +28,7 @@
  * See docs/adr/0007-runtime-neutral-engine.md.
  */
 
+import { createInterface } from "node:readline";
 import { spawn } from "node:child_process";
 import {
   lstat,
@@ -35,6 +36,8 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  readlink,
+  realpath,
   rm,
   rmdir,
   stat,
@@ -42,7 +45,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import process from "node:process";
-import { join } from "@std/path";
+import { isAbsolute, join, relative } from "@std/path";
 
 /** Output of a finished subprocess. Mirrors `Deno.Command#output()`. */
 export interface ProcessResult {
@@ -96,8 +99,15 @@ export function runProcess(
 }
 
 /** Current working directory. */
-export function currentDirectory(): string {
-  return process.cwd();
+export const currentDirectory = (): string => process.cwd();
+
+/** terminalLines reads interactive input only, never a pipe. */
+export function terminalLines() {
+  const { stdin, stderr } = process;
+  if (!stdin.isTTY || !stderr.isTTY) return;
+  const lines = createInterface({ input: stdin, output: stderr });
+  lines.once("close", () => stdin.unref());
+  return lines;
 }
 
 /** CLI arguments: everything after the runtime and script/binary paths. */
@@ -139,6 +149,8 @@ export async function makeDirectory(path: string): Promise<void> {
 export interface DirectoryEntry {
   name: string;
   isDirectory: boolean;
+  /** A symbolic link or a Windows junction, whatever it points to. */
+  isLink: boolean;
 }
 
 /** List a directory. Rejects when it is missing or unreadable. */
@@ -147,6 +159,7 @@ export async function readDirectory(path: string): Promise<DirectoryEntry[]> {
   return entries.map((entry) => ({
     name: entry.name,
     isDirectory: entry.isDirectory(),
+    isLink: entry.isSymbolicLink(),
   }));
 }
 
@@ -183,6 +196,41 @@ export async function isRealDirectory(path: string): Promise<boolean> {
   }
 }
 
+/**
+ * isInsideDirectory compares real paths, so neither a link nor a short Windows
+ * name can disguise either side. Rejects when one of them does not exist.
+ */
+export async function isInsideDirectory(
+  root: string,
+  path: string,
+): Promise<boolean> {
+  const from = relative(await realpath(root), await realpath(path));
+  return !isAbsolute(from) && !/^\.\.(?:[\\/]|$)/.test(from);
+}
+
+/**
+ * junctionLeaves says whether a link may be a junction to a directory outside
+ * `root`. Windows reports junctions as links, but a junction's target is always
+ * absolute. False for a relative link, a broken one and one to a file. Rejects
+ * when the target cannot be read. The target is resolved in full, because a name
+ * inside `root` can pass through another link that leaves it.
+ */
+export async function junctionLeaves(
+  link: string,
+  root: string,
+): Promise<boolean> {
+  if (!isAbsolute(await readlink(link))) return false;
+  try {
+    if (!(await stat(link)).isDirectory()) return false;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+  return !(await isInsideDirectory(root, link));
+}
+
 /** Remove one directory, rejecting unless it is empty. Never recursive. */
 export function removeEmptyDirectory(path: string): Promise<void> {
   return rmdir(path);
@@ -198,6 +246,4 @@ export function makeTempDirectory(prefix: string): Promise<string> {
  * `process.platform` spells it `"win32"`, so callers must not compare against
  * the literal themselves.
  */
-export function isWindows(): boolean {
-  return process.platform === "win32";
-}
+export const isWindows = (): boolean => process.platform === "win32";

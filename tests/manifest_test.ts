@@ -43,7 +43,7 @@ test("validateManifest rejects a repository without a url", () => {
   assertThrows(
     () => validateManifest(manifest),
     Error,
-    "either bare strings or",
+    "needs a name and a source",
   );
 });
 
@@ -160,7 +160,7 @@ test("validateManifest rejects invalid repo names or traversal", () => {
   assertThrows(
     () => validateManifest(manifest),
     Error,
-    "invalid characters or path traversal",
+    '"name" must be 1 to 100 letters',
   );
 });
 
@@ -359,7 +359,7 @@ test("loadManifest rejects shorthand strings with multiple slashes", async () =>
     await assertRejects(
       () => loadManifest(manifestPath),
       Error,
-      "Unable to parse repository string",
+      'must be "repo" or "owner/repo"',
     );
   } finally {
     await rm(tempDir, { recursive: true });
@@ -622,7 +622,7 @@ test("validateManifestText rejects multiple slashes in shorthand", () => {
   assertThrows(
     () => validateManifestText(raw, "/fake/workspace.json"),
     Error,
-    "Unable to parse repository string",
+    'must be "repo" or "owner/repo"',
   );
 });
 
@@ -633,7 +633,7 @@ test("validateManifestText rejects shorthand with empty owner half", () => {
   assertThrows(
     () => validateManifestText(raw, "/fake/workspace.json"),
     Error,
-    "Unable to parse repository string",
+    'must be "repo" or "owner/repo"',
   );
 });
 
@@ -644,7 +644,7 @@ test("validateManifestText rejects shorthand with empty name half", () => {
   assertThrows(
     () => validateManifestText(raw, "/fake/workspace.json"),
     Error,
-    "Unable to parse repository string",
+    'must be "repo" or "owner/repo"',
   );
 });
 
